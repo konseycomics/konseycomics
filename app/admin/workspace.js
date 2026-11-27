@@ -21,11 +21,11 @@ export function AdminNavigation({ items, active, onSelect, onExit }) {
   </aside>
 }
 
-export function AdminHome({ db, userId, items, onSelect }) {
+export function AdminHome({ db, userId, items, onSelect, initialLists = null }) {
   const key = 'konsey-admin-shortcuts:' + userId
   const [shortcuts, setShortcuts] = useState(defaults)
   const [editing, setEditing] = useState(false)
-  const [lists, setLists] = useState(null)
+  const [lists, setLists] = useState(initialLists)
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(key))
@@ -33,12 +33,15 @@ export function AdminHome({ db, userId, items, onSelect }) {
     } catch {}
   }, [key])
   useEffect(() => {
+    if (!db) return
     let active = true
     const chapters = () => db.from('bolumler').select('id,sayi,baslik,yayin_tarihi,seriler(baslik)')
     Promise.all([
       chapters().eq('yayin_durumu','planlandi').gt('yayin_tarihi',new Date().toISOString()).order('yayin_tarihi').limit(6),
       chapters().order('created_at',{ascending:false}).limit(6),
-    ]).then(result => { if (active) setLists(result) })
+    ]).then(result => { if (active) setLists(result) }).catch(() => {
+      if (active) setLists([{ error: true }, { error: true }])
+    })
     return () => { active = false }
   }, [db])
   const selected = [...new Set(shortcuts)].filter(id => items.some(item => item.key === id))
@@ -53,7 +56,7 @@ export function AdminHome({ db, userId, items, onSelect }) {
   }
   return <div className="workspace-home">
     <h1>Yönetim Paneli</h1>
-    <section>
+    <section className="workspace-quickbar">
       <div className="workspace-heading"><h2>Hızlı İşlemler</h2><button type="button" onClick={() => setEditing(!editing)}><Settings2 size={17} /> {editing ? 'Bitti' : 'Düzenle'}</button></div>
       {editing ? <div className="workspace-settings">
         {selected.map((id,index) => <div key={id}><span>{items.find(item => item.key === id).label}</span><button type="button" aria-label="Yukarı taşı" disabled={!index} onClick={() => move(index,-1)}><ArrowUp size={17} /></button><button type="button" aria-label="Aşağı taşı" disabled={index === selected.length-1} onClick={() => move(index,1)}><ArrowDown size={17} /></button><button type="button" onClick={() => save(selected.filter(item => item !== id))}>Kaldır</button></div>)}

@@ -13,6 +13,7 @@ import { SeriesTitleField } from './sections/series-title-field'
 import { saveSeriesTitle, validateSeriesTitle } from '../lib/seriesTitle'
 import { canManageSection, canUseStaffPrivileges, isFounder } from '../lib/roles'
 import PreviewRefreshControl from '../../cloudflare/free-preview/refresh-control'
+import './editorial.css'
 
 function BarChart({ data, renk = '#111', yukseklik = 160 }) {
   if (!data || data.length === 0) return <div style={{ color: '#aaa', fontSize: '13px', padding: '20px 0' }}>Veri yok</div>
@@ -73,48 +74,12 @@ function LineChart({ data, renk = '#8b5cf6', yukseklik = 160 }) {
   )
 }
 
-function GlobalArama({ seriler, bolumler, kullanicilar, onSec }) {
-  const [ara, setAra] = useState('')
-  const [acik, setAcik] = useState(false)
-  const ref = useRef()
-  useEffect(() => {
-    function kapat(e) { if (ref.current && !ref.current.contains(e.target)) setAcik(false) }
-    document.addEventListener('mousedown', kapat)
-    return () => document.removeEventListener('mousedown', kapat)
-  }, [])
-  const q = ara.toLowerCase()
-  const sonuclar = ara.length < 2 ? [] : [
-    ...seriler.filter(x => x.baslik.toLowerCase().includes(q)).slice(0, 3).map(x => ({ tip: 'Seri', isim: x.baslik, key: 'seriler' })),
-    ...bolumler.filter(x => x.baslik.toLowerCase().includes(q)).slice(0, 3).map(x => ({ tip: 'Bölüm', isim: x.baslik, key: 'bolumler' })),
-    ...kullanicilar.filter(x => x.kullanici_adi?.toLowerCase().includes(q)).slice(0, 3).map(x => ({ tip: 'Kullanıcı', isim: x.kullanici_adi, key: 'kullanicilar' })),
-  ]
-  return (
-    <div ref={ref} style={{ position: 'relative', width: '260px' }}>
-      <input value={ara} onChange={e => { setAra(e.target.value); setAcik(true) }} onFocus={() => setAcik(true)} placeholder="Seri, bölüm, kullanıcı ara..." style={{ width: '100%', padding: '10px 14px', background: PANEL_BG, border: PANEL_BORDER, color: '#fff', borderRadius: '999px', fontSize: '13px', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }} />
-      {acik && sonuclar.length > 0 && (
-        <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: '#121212', border: PANEL_BORDER, borderRadius: '18px', boxShadow: '0 24px 60px rgba(0,0,0,0.4)', zIndex: 200, marginTop: '8px', overflow: 'hidden' }}>
-          {sonuclar.map((s, i) => (
-            <div key={i} onClick={() => { onSec(s.key); setAra(''); setAcik(false) }} style={{ padding: '12px 14px', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', color: '#fff' }} onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.05)'} onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-              <span style={{ fontSize: '10px', background: 'rgba(139,92,246,0.18)', padding: '3px 7px', borderRadius: '999px', color: '#d8b4fe', border: '1px solid rgba(139,92,246,0.3)' }}>{s.tip}</span>{s.isim}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
 
 export default function Admin() {
   const [giris, setGiris] = useState(false)
   const [rol, setRol] = useState('okuyucu')
   const [yukleniyor, setYukleniyor] = useState(true)
-  const [aktif, setAktif] = useState('istatistik')
-  const [bildirimSayisi, setBildirimSayisi] = useState(0)
-  const [bildirimAcik, setBildirimAcik] = useState(false)
-  const [bildirimler, setBildirimler] = useState([])
-  const [globalSeriler, setGlobalSeriler] = useState([])
-  const [globalBolumler, setGlobalBolumler] = useState([])
-  const [globalKullanicilar, setGlobalKullanicilar] = useState([])
+  const [aktif, setAktif] = useState('yayin')
   const router = useRouter()
 
   useEffect(() => {
@@ -129,7 +94,6 @@ export default function Admin() {
         setRol(profil.rol)
         if (!isFounder(profil.rol)) setAktif('yayin')
         setGiris(true)
-        yukleGlobal()
         if (isFounder(profil.rol)) fetch('/api/leaderboard/sync', {
           method: 'POST',
           headers: {
@@ -143,37 +107,24 @@ export default function Admin() {
     })
   }, [router])
 
-  async function yukleGlobal() {
-    const [s, b, k, bil] = await Promise.all([
-      supabase.from('seriler').select('id, baslik'),
-      supabase.from('bolumler').select('id, baslik'),
-      supabase.from('profiller').select('id, kullanici_adi'),
-      supabase.from('bildirimler').select('*').eq('okundu', false).lte('gorunur_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(10),
-    ])
-    setGlobalSeriler(s.data || [])
-    setGlobalBolumler(b.data || [])
-    setGlobalKullanicilar(k.data || [])
-    setBildirimler(bil.data || [])
-    setBildirimSayisi(bil.data?.length || 0)
-  }
 
   if (yukleniyor) return <div style={{ minHeight: '100vh', background: ADMIN_BG, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'DM Sans', sans-serif" }}><div style={{ color: TEXT_SOFT }}>Yükleniyor...</div></div>
 
   if (!giris) return null
 
   const menu = [
-    { title: 'Genel Bakis', items: [{ key: 'istatistik', label: 'Istatistikler', icon: '◢' }, { key: 'okuma', label: 'Okuma Sayilari', icon: '▤' }] },
+    { title: 'Genel Bakış', items: [{ key: 'istatistik', label: 'İstatistikler' }, { key: 'okuma', label: 'Okuma Sayıları' }] },
     { title: 'Icerik', items: [
-      { key: 'yayin', label: 'Yayin Merkezi', icon: '◉' },
+      { key: 'yayin', label: 'Sayı Yükle' },
       { key: 'seriler', label: 'Seriler', icon: '◫' },
-      { key: 'bolumler', label: 'Bolumler', icon: '≡' },
+      { key: 'bolumler', label: 'Bölümler' },
       { key: 'kategoriler', label: 'Kategoriler', icon: '▣' },
-      { key: 'turler', label: 'Turler', icon: '◌' },
-      { key: 'yazarcizerler', label: 'Yazarlar & Cizerler', icon: '✦' },
+      { key: 'turler', label: 'Türler' },
+      { key: 'yazarcizerler', label: 'Yazarlar ve Çizerler' },
     ] },
     { title: 'Topluluk', items: [
       { key: 'forum', label: 'Forum Moderasyonu', icon: '◇' },
-      { key: 'kullanicilar', label: 'Kullanicilar', icon: '◎' },
+      { key: 'kullanicilar', label: 'Kullanıcılar' },
       { key: 'yorumlar', label: 'Yorumlar', icon: '◍' },
       { key: 'konsey', label: 'Konsey Ekibi', icon: '◆' },
       { key: 'planet', label: 'Konsey Planet', icon: '✺' },
@@ -187,64 +138,25 @@ export default function Admin() {
   ]
 
   const gorunenMenu = menu.map(group => ({ ...group, items: group.items.filter(item => canManageSection(rol, item.key)) })).filter(group => group.items.length)
-  const aktifMeta = gorunenMenu.flatMap(group => group.items).find(item => item.key === aktif)
-
   return (
-    <div style={{ minHeight: '100vh', background: 'radial-gradient(circle at top, rgba(139,92,246,0.12), transparent 24%), radial-gradient(circle at 20% 20%, rgba(255,255,255,0.04), transparent 18%), #050505', fontFamily: "'DM Sans', sans-serif", color: '#fff' }}>
-      <div style={{ position: 'sticky', top: 0, zIndex: 100, backdropFilter: 'blur(16px)', background: 'rgba(5,5,5,0.78)', borderBottom: PANEL_BORDER }}>
-        <div style={{ padding: '18px 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
-          <div>
-            <div style={{ ...LB, marginBottom: '8px' }}>Konsey Comics</div>
-            <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '36px', lineHeight: 0.9, color: '#fff' }}>Admin Paneli</div>
-          </div>
-          <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <GlobalArama seriler={globalSeriler} bolumler={globalBolumler} kullanicilar={isFounder(rol) ? globalKullanicilar : []} onSec={key => { if (canManageSection(rol, key)) setAktif(key) }} />
-          <div style={{ position: 'relative' }}>
-            <button onClick={() => setBildirimAcik(!bildirimAcik)} style={{ background: PANEL_BG, border: PANEL_BORDER, color: '#fff', padding: '10px 14px', borderRadius: '999px', fontSize: '16px', cursor: 'pointer', position: 'relative' }}>
-              🔔{bildirimSayisi > 0 && <span style={{ position: 'absolute', top: '-4px', right: '-4px', background: '#dc2626', color: '#fff', borderRadius: '100px', fontSize: '10px', padding: '1px 5px', fontWeight: 700 }}>{bildirimSayisi}</span>}
-            </button>
-            {bildirimAcik && (
-              <div style={{ position: 'absolute', top: '100%', right: 0, width: '320px', background: '#101010', border: PANEL_BORDER, borderRadius: '18px', boxShadow: '0 24px 60px rgba(0,0,0,0.45)', zIndex: 200, marginTop: '10px', overflow: 'hidden' }}>
-                <div style={{ padding: '14px 16px', borderBottom: PANEL_BORDER, fontWeight: 600, fontSize: '13px' }}>Bildirimler</div>
-                {bildirimler.length === 0 ? <div style={{ padding: '20px', color: TEXT_SUBTLE, fontSize: '13px', textAlign: 'center' }}>Yeni bildirim yok</div> : bildirimler.map(b => (
-                  <div key={b.id} style={{ padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.06)', fontSize: '13px' }}>
-                    <div style={{ fontWeight: 500 }}>{b.baslik}</div>
-                    <div style={{ color: TEXT_SUBTLE, fontSize: '12px' }}>{b.mesaj}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          <Link href="/" style={{ color: TEXT_SOFT, fontSize: '13px', textDecoration: 'none' }}>Siteye Don</Link>
-          <button onClick={async () => { await supabase.auth.signOut(); setGiris(false) }} style={BS}>Cikis</button>
-          </div>
+    <div className="editorial-admin">
+      <header className="editorial-bar">
+        <h1>Yönetim Paneli</h1>
+        <div>
+          <Link href="/">Siteye Dön</Link>
+          <button className="editorial-exit" onClick={async () => { const { error } = await supabase.auth.signOut(); if (!error) router.replace('/') }}>Çıkış</button>
         </div>
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '280px minmax(0, 1fr)', minHeight: 'calc(100vh - 92px)' }}>
-        <div style={{ padding: '24px 18px 32px 24px', borderRight: PANEL_BORDER }}>
-          <div style={{ ...CARD, padding: '16px' }}>
-            <div style={{ ...LB, marginBottom: '14px' }}>Navigasyon</div>
-            {gorunenMenu.map(group => (
-              <div key={group.title} style={{ marginBottom: '18px' }}>
-                <div style={{ ...LB, marginBottom: '8px' }}>{group.title}</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  {group.items.map(item => (
-                    <button key={item.key} onClick={() => setAktif(item.key)} style={{ width: '100%', padding: '12px 14px', textAlign: 'left', border: 'none', borderRadius: '14px', cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px', fontWeight: 600, background: aktif === item.key ? 'linear-gradient(135deg, rgba(139,92,246,0.28), rgba(255,255,255,0.08))' : 'transparent', color: '#fff', display: 'flex', alignItems: 'center', gap: '10px', borderColor: 'transparent' }}>
-                      <span style={{ width: '26px', height: '26px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: aktif === item.key ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.06)', color: aktif === item.key ? '#fff' : TEXT_SUBTLE, fontSize: '12px', flexShrink: 0 }}>{item.icon}</span>
-                      <span>{item.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-            <div style={{ ...CARD_INNER, padding: '16px', marginTop: '8px' }}>
-              <div style={{ ...LB, marginBottom: '8px' }}>Aktif Alan</div>
-              <div style={{ fontSize: '18px', fontWeight: 700, marginBottom: '6px' }}>{aktifMeta?.label}</div>
-              <div style={{ fontSize: '12px', color: TEXT_SOFT, lineHeight: 1.6 }}>Bu alanin yonetim akisini sag tarafa tasidik. Icerik mantigi korunuyor, deneyim yenileniyor.</div>
-            </div>
-          </div>
-        </div>
-        <div style={{ padding: '28px 28px 48px', overflow: 'auto' }}>
+      </header>
+      <nav className="editorial-nav" aria-label="Panel bölümleri">
+        {gorunenMenu.flatMap(group => group.items).filter(item => ['yayin', 'seriler', 'bolumler', 'istatistik'].includes(item.key)).sort((a,b) => ['yayin','seriler','bolumler','istatistik'].indexOf(a.key) - ['yayin','seriler','bolumler','istatistik'].indexOf(b.key)).map(item => (
+          <button key={item.key} aria-current={aktif === item.key ? 'page' : undefined} onClick={() => setAktif(item.key)}>{item.label}</button>
+        ))}
+        <select aria-label="Diğer panel bölümleri" value={gorunenMenu.flatMap(group => group.items).some(item => item.key === aktif && !['yayin','seriler','bolumler','istatistik'].includes(aktif)) ? aktif : ''} onChange={event => { if (event.target.value) setAktif(event.target.value) }}>
+          <option value="">Diğer İşlemler</option>
+          {gorunenMenu.flatMap(group => group.items).filter(item => !['yayin','seriler','bolumler','istatistik'].includes(item.key)).map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
+        </select>
+      </nav>
+      <main className="editorial-main">
           <PreviewRefreshControl />
           {aktif === 'istatistik' && isFounder(rol) && <IstatistikSayfasi />}
           {aktif === 'okuma' && isFounder(rol) && <OkumaSayilariSayfasi />}
@@ -263,8 +175,7 @@ export default function Admin() {
           {aktif === 'anasayfa' && isFounder(rol) && <AnaSayfaSayfasi />}
           {aktif === 'sayfalar' && isFounder(rol) && <SayfalarSayfasi />}
           {aktif === 'sosyalmedya' && isFounder(rol) && <SosyalMedyaSayfasi />}
-        </div>
-      </div>
+      </main>
     </div>
   )
 }
@@ -427,9 +338,10 @@ function IstatistikSayfasi() {
     })
   }
 
+  if (!istat) return <p role="status">İstatistikler yükleniyor…</p>
   return (
     <div>
-      <SectionTitle eyebrow="Genel Bakis" title="Istatistikler" description="Paneli sadece rakam gosteren bir dashboard gibi degil, bugun neler oldugunu hizli anlatan bir komuta merkezi gibi yeniden kuruyoruz." />
+      <SectionTitle title="İstatistikler" />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '24px' }}>
         {[{label:'Toplam Seri',deger:istat?.seri,emoji:'📚'},{label:'Toplam Kullanici',deger:istat?.kullanici,emoji:'👥'},{label:'Toplam Yorum',deger:istat?.yorum,emoji:'💬'}].map(k => (
           <Surface key={k.label} style={{ padding: '24px' }}>

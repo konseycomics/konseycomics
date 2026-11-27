@@ -11,33 +11,28 @@ import { Users } from 'lucide-react'
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [kullanici, setKullanici] = useState(null)
-  const [profil, setProfil] = useState(null)
+  const [profileResult, setProfil] = useState(null)
   const pathname = usePathname()
   const forumModu = pathname.startsWith('/forum')
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setKullanici(session?.user || null)
-      if (session?.user) {
-        supabase.from('profiller').select('kullanici_adi, avatar_url, rol')
-          .eq('id', session.user.id).single()
-          .then(({ data }) => setProfil(data))
-      }
-    })
-
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setKullanici(session?.user || null)
-      if (session?.user) {
-        supabase.from('profiller').select('kullanici_adi, avatar_url, rol')
-          .eq('id', session.user.id).single()
-          .then(({ data }) => setProfil(data))
-      } else {
-        setProfil(null)
-      }
     })
 
     return () => subscription.unsubscribe()
   }, [])
+
+  const userId = kullanici?.id
+  const profil = profileResult?.id === userId ? profileResult?.data : null
+  useEffect(() => {
+    if (!userId) return
+    let active = true
+    supabase.from('profiller').select('kullanici_adi, avatar_url, rol, askiya_alindi')
+      .eq('id', userId).single()
+      .then(({ data }) => { if (active) setProfil({ id: userId, data }) })
+    return () => { active = false }
+  }, [userId])
 
   async function handleCikis() {
     await supabase.auth.signOut()
@@ -75,7 +70,7 @@ export default function Navbar() {
           <Link href="/forum" className="desktop-only" style={{ height: '38px', display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '0 14px', border: `1px solid ${forumModu ? '#e0b74c' : '#59491f'}`, borderRadius: '8px', background: forumModu ? '#e0b74c' : '#18140b', color: forumModu ? '#0b0b0b' : '#e0b74c', fontSize: '13px', fontWeight: 800, textDecoration: 'none', boxShadow: '0 8px 24px rgba(224,183,76,.10)' }}><Users size={16} /> Foruma Git</Link>
           {kullanici && profil ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }} className="desktop-only">
-              {canAccessPanel(profil.rol) && (
+              {canAccessPanel(profil.rol) && profil.askiya_alindi !== true && (
                 <Link href="/admin" style={{ fontSize: '12px', padding: '6px 10px', background: '#111', color: '#fff', borderRadius: '8px', textDecoration: 'none', fontWeight: 500 }}>
                   Admin
                 </Link>
@@ -91,6 +86,8 @@ export default function Navbar() {
                 Çıkış
               </button>
             </div>
+          ) : kullanici ? (
+            <span className="desktop-only" role="status">{profileResult?.id === userId ? 'Profil yüklenemedi' : 'Profil yükleniyor…'}</span>
           ) : (
             <Link href="/giris" className="desktop-only" style={{ height: '38px', padding: '0 16px', background: '#fff', color: '#111', border: 'none', borderRadius: '10px', fontSize: '14px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'none', display: 'flex', alignItems: 'center' }}>
               Giriş Yap
@@ -133,6 +130,8 @@ export default function Navbar() {
                   Çıkış Yap
                 </button>
               </div>
+            ) : kullanici ? (
+              <span role="status">{profileResult?.id === userId ? 'Profil yüklenemedi' : 'Profil yükleniyor…'}</span>
             ) : (
               <Link href="/giris" onClick={() => setMenuOpen(false)} style={{ display: 'block', padding: '11px', background: '#fff', color: '#111', borderRadius: '10px', fontSize: '14px', fontWeight: 600, textDecoration: 'none', textAlign: 'center' }}>
                 Giriş Yap

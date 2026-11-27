@@ -23,14 +23,10 @@ export const CARD_INNER = { background: PANEL_BG_STRONG, border: PANEL_BORDER, b
 export const TABLE_WRAP = { background: PANEL_BG, border: PANEL_BORDER, borderRadius: '20px', overflow: 'hidden' }
 export const TABLE_ROW = { background: 'transparent', borderBottom: '1px solid rgba(255,255,255,0.06)' }
 
-export function SectionTitle({ eyebrow, title, description, action }) {
+export function SectionTitle({ title, action }) {
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '20px', marginBottom: '24px', flexWrap: 'wrap' }}>
-      <div>
-        {eyebrow && <div style={{ ...LB, marginBottom: '10px' }}>{eyebrow}</div>}
-        <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '52px', lineHeight: 0.9, letterSpacing: '0.02em', color: '#fff', marginBottom: description ? '8px' : 0 }}>{title}</div>
-        {description && <div style={{ maxWidth: '60ch', fontSize: '14px', color: TEXT_SOFT, lineHeight: 1.7 }}>{description}</div>}
-      </div>
+      <h2 style={{ margin: 0, fontSize: '30px', lineHeight: 1.2, color: '#fff' }}>{title}</h2>
       {action}
     </div>
   )

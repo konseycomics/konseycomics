@@ -284,14 +284,11 @@ export function YayinMerkeziSayfasi() {
   return (
     <div>
       <SectionTitle
-        eyebrow="İçerik Operasyonu"
-        title="Yayın Merkezi"
-        description="Seri, bölüm, okuyucu sayfaları, yayın zamanı ve ana sayfa vitrini tek kayıt akışında."
-        action={<div style={{ display:'inline-flex',alignItems:'center',gap:'8px',padding:'9px 12px',border:PANEL_BORDER,borderRadius:'10px',color:TEXT_SOFT,fontSize:'12px' }}><Clock3 size={15} /> İstanbul saati</div>}
+        title="Sayı Yükle"
       />
       <Msg text={msg} />
 
-      <div style={{ display:'grid',gridTemplateColumns:'minmax(0, 1fr) 330px',gap:'18px',alignItems:'start' }}>
+      <div className="editorial-publish">
         <div style={{ display:'grid',gap:'16px' }}>
           <Surface>
             <div style={{ display:'flex',alignItems:'center',gap:'9px',fontSize:'15px',fontWeight:800,marginBottom:'18px' }}><Library size={18} /> 1. Seri</div>

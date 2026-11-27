@@ -9,8 +9,8 @@ export const PANEL_BG_STRONG = 'rgba(255,255,255,0.06)'
 export const PANEL_BORDER = '1px solid rgba(255,255,255,0.08)'
 export const TEXT_SUBTLE = 'rgba(255,255,255,0.56)'
 export const TEXT_SOFT = 'rgba(255,255,255,0.72)'
-export const ACCENT = '#f4efe7'
-export const PURPLE = '#8b5cf6'
+export const ACCENT = '#f4f4f4'
+export const PURPLE = '#a3a3a3'
 
 export const LB = { fontSize: '14px', fontWeight: 700, color: TEXT_SUBTLE, marginBottom: '8px' }
 export const I = { width: '100%', padding: '11px 13px', background: PANEL_BG, border: PANEL_BORDER, borderRadius: '6px', fontSize: '14px', color: '#fff', fontFamily: 'inherit', boxSizing: 'border-box' }
@@ -40,7 +40,7 @@ export function Surface({ children, style = {} }) {
 export function Msg({ text }) {
   if (!text) return null
   const err = text.includes('❌')
-  return <div style={{ background: err ? '#fff0f0' : '#f0fdf4', border: `1px solid ${err ? '#fecaca' : '#bbf7d0'}`, borderRadius: '8px', padding: '10px 14px', marginBottom: '16px', fontSize: '13px', color: err ? '#dc2626' : '#166534' }}>{text}</div>
+  return <div style={{ background: err ? '#fff0f0' : '#f5f5f5', border: `1px solid ${err ? '#fecaca' : '#d4d4d4'}`, borderRadius: '8px', padding: '10px 14px', marginBottom: '16px', fontSize: '13px', color: err ? '#dc2626' : '#262626' }}>{text}</div>
 }
 
 export async function uploadAdminImage(file, { bucket, prefix, format = 'webp' }) {
@@ -173,7 +173,7 @@ export function CokluResimYukle({ gorseller = [], onChange, bucket = 'kapaklar',
         onDragOver={e => e.preventDefault()}
         onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setSurukleniyor(false) }}
         onDrop={handleDrop}
-        style={{ padding:'18px', border:`1px dashed ${surukleniyor ? '#d6ad4d' : 'rgba(255,255,255,0.18)'}`, borderRadius:'14px', background:surukleniyor ? 'rgba(214,173,77,0.08)' : PANEL_BG_STRONG }}
+        style={{ padding:'18px', border:`1px dashed ${surukleniyor ? '#a6a6a6' : 'rgba(255,255,255,0.18)'}`, borderRadius:'14px', background:surukleniyor ? 'rgba(255,255,255,0.08)' : PANEL_BG_STRONG }}
       >
         <div style={{ display:'flex',alignItems:'center',gap:'8px',flexWrap:'wrap' }}>
           <label style={{ display:'inline-flex', alignItems:'center', justifyContent:'center', minHeight:'38px', padding:'0 14px', border:PANEL_BORDER, borderRadius:'10px', cursor:'pointer', background:'rgba(255,255,255,0.07)', fontSize:'12px', fontWeight:700, color:'#fff' }}>
@@ -186,7 +186,7 @@ export function CokluResimYukle({ gorseller = [], onChange, bucket = 'kapaklar',
           </label>
           <span style={{ color:TEXT_SUBTLE,fontSize:'12px' }}>{yukleniyor ? `${ilerleme.tamamlanan} / ${ilerleme.toplam} yüklendi` : 'Sürükleyip bırak'}</span>
         </div>
-        {yukleniyor && <div style={{ height:'4px',marginTop:'14px',overflow:'hidden',borderRadius:'4px',background:'rgba(255,255,255,0.08)' }}><div style={{ width:`${ilerleme.toplam ? (ilerleme.tamamlanan / ilerleme.toplam) * 100 : 0}%`,height:'100%',background:'#d6ad4d',transition:'width 180ms ease' }} /></div>}
+        {yukleniyor && <div style={{ height:'4px',marginTop:'14px',overflow:'hidden',borderRadius:'4px',background:'rgba(255,255,255,0.08)' }}><div style={{ width:`${ilerleme.toplam ? (ilerleme.tamamlanan / ilerleme.toplam) * 100 : 0}%`,height:'100%',background:'#a6a6a6',transition:'width 180ms ease' }} /></div>}
       </div>
       <div style={{ fontSize:'11px', color:TEXT_SUBTLE, marginTop:'9px', marginBottom:'12px' }}>Dosya adlarına göre sıralanır: 1, 2, 3…</div>
       <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(120px, 1fr))', gap:'12px' }}>
@@ -264,7 +264,7 @@ export function AramaSecimTek({ liste, secili, onChange, placeholder }) {
         <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: PANEL_BG, border: PANEL_BORDER, borderRadius: '12px', boxShadow: '0 18px 40px rgba(0,0,0,0.32)', zIndex: 50, maxHeight: '240px', overflowY: 'auto', marginTop: '6px' }}>
           {filtrelendi.length === 0 && <div style={{ padding: '12px 14px', fontSize: '13px', color: TEXT_SUBTLE }}>Sonuç yok</div>}
           {filtrelendi.map(x => (
-            <div key={x.id} onClick={() => { onChange(x.id); setAcik(false); setAra('') }} style={{ padding: '10px 14px', fontSize: '13px', cursor: 'pointer', background: secili === x.id ? 'rgba(139,92,246,0.14)' : 'transparent', fontWeight: secili === x.id ? 600 : 400, color:'#fff' }} onMouseEnter={e => e.currentTarget.style.background = secili === x.id ? 'rgba(139,92,246,0.14)' : 'rgba(255,255,255,0.05)'} onMouseLeave={e => e.currentTarget.style.background = secili === x.id ? 'rgba(139,92,246,0.14)' : 'transparent'}>{x.isim}</div>
+            <div key={x.id} onClick={() => { onChange(x.id); setAcik(false); setAra('') }} style={{ padding: '10px 14px', fontSize: '13px', cursor: 'pointer', background: secili === x.id ? 'rgba(255,255,255,0.14)' : 'transparent', fontWeight: secili === x.id ? 600 : 400, color:'#fff' }} onMouseEnter={e => e.currentTarget.style.background = secili === x.id ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.05)'} onMouseLeave={e => e.currentTarget.style.background = secili === x.id ? 'rgba(255,255,255,0.14)' : 'transparent'}>{x.isim}</div>
           ))}
         </div>
       )}

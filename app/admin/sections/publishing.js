@@ -25,8 +25,8 @@ function yerelTarihDegeri(date = new Date(Date.now() + 60 * 60 * 1000)) {
 function yayinBilgisi(item) {
   const tarih = item?.yayin_tarihi ? new Date(item.yayin_tarihi) : null
   if (item?.yayin_durumu === 'taslak') return { key: 'taslak', label: 'Taslak', color: '#b5b5b0' }
-  if (item?.yayin_durumu === 'planlandi' && tarih && tarih > new Date()) return { key: 'planlandi', label: 'Planlandı', color: '#e0b74c' }
-  return { key: 'yayinda', label: 'Yayında', color: '#6fd29a' }
+  if (item?.yayin_durumu === 'planlandi' && tarih && tarih > new Date()) return { key: 'planlandi', label: 'Planlandı', color: '#e5e5e5' }
+  return { key: 'yayinda', label: 'Yayında', color: '#e5e5e5' }
 }
 
 function tarihYaz(value) {
@@ -293,8 +293,8 @@ export function YayinMerkeziSayfasi() {
 
             <div style={{ display:'flex',alignItems:'center',gap:'9px',fontSize:'15px',fontWeight:800,marginBottom:'18px' }}><Library size={18} /> Seri</div>
             <div style={{ display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px',marginBottom:'16px' }}>
-              <button type="button" onClick={()=>setForm(current=>({...current,seri_tipi:'mevcut',eser_sahibi_id:''}))} style={{...BS,borderRadius:'10px',minHeight:'42px',background:form.seri_tipi==='mevcut'?'rgba(214,173,77,0.16)':undefined,borderColor:form.seri_tipi==='mevcut'?'#6b5728':undefined}}>Mevcut Seri</button>
-              <button type="button" onClick={()=>setForm(current=>({...current,seri_tipi:'yeni',seri_id:'',eser_sahibi_id:''}))} style={{...BS,borderRadius:'10px',minHeight:'42px',background:form.seri_tipi==='yeni'?'rgba(214,173,77,0.16)':undefined,borderColor:form.seri_tipi==='yeni'?'#6b5728':undefined}}><Plus size={14} /> Hızlı Seri Oluştur</button>
+              <button type="button" onClick={()=>setForm(current=>({...current,seri_tipi:'mevcut',eser_sahibi_id:''}))} style={{...BS,borderRadius:'10px',minHeight:'42px',background:form.seri_tipi==='mevcut'?'rgba(255,255,255,0.16)':undefined,borderColor:form.seri_tipi==='mevcut'?'#777777':undefined}}>Mevcut Seri</button>
+              <button type="button" onClick={()=>setForm(current=>({...current,seri_tipi:'yeni',seri_id:'',eser_sahibi_id:''}))} style={{...BS,borderRadius:'10px',minHeight:'42px',background:form.seri_tipi==='yeni'?'rgba(255,255,255,0.16)':undefined,borderColor:form.seri_tipi==='yeni'?'#777777':undefined}}><Plus size={14} /> Hızlı Seri Oluştur</button>
             </div>
             {form.seri_tipi === 'mevcut' ? (
               <div><div style={LB}>Seri</div><AramaSecimTek liste={seriler.map(item=>({id:item.id,isim:item.baslik}))} secili={form.seri_id} onChange={seriSec} placeholder="Seri seç" /></div>
@@ -345,7 +345,7 @@ export function YayinMerkeziSayfasi() {
 
             <div style={{ display:'flex',alignItems:'center',gap:'9px',fontSize:'15px',fontWeight:800,marginBottom:'18px' }}><CalendarClock size={18} /> Yayın Zamanı</div>
             <div style={{ display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:'8px',marginBottom:'14px' }}>
-              {[['simdi','Şimdi Yayınla',Send],['planla','Tarih Planla',CalendarClock],['taslak','Taslak Kaydet',PenLine]].map(([value,label,Icon])=><button type="button" key={value} onClick={()=>setForm(current=>({...current,yayin_sekli:value}))} style={{...BS,minHeight:'48px',borderRadius:'10px',display:'inline-flex',alignItems:'center',justifyContent:'center',gap:'7px',background:form.yayin_sekli===value?'rgba(214,173,77,0.16)':undefined,borderColor:form.yayin_sekli===value?'#6b5728':undefined}}><Icon size={15} /> {label}</button>)}
+              {[['simdi','Şimdi Yayınla',Send],['planla','Tarih Planla',CalendarClock],['taslak','Taslak Kaydet',PenLine]].map(([value,label,Icon])=><button type="button" key={value} onClick={()=>setForm(current=>({...current,yayin_sekli:value}))} style={{...BS,minHeight:'48px',borderRadius:'10px',display:'inline-flex',alignItems:'center',justifyContent:'center',gap:'7px',background:form.yayin_sekli===value?'rgba(255,255,255,0.16)':undefined,borderColor:form.yayin_sekli===value?'#777777':undefined}}><Icon size={15} /> {label}</button>)}
             </div>
             {form.yayin_sekli === 'planla' && <div><div style={LB}>Yayın Tarihi ve Saati</div><input type="datetime-local" value={form.yayin_zamani} onChange={e=>setForm(current=>({...current,yayin_zamani:e.target.value}))} style={{...I,maxWidth:'320px'}} /></div>}
 

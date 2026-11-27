@@ -32,7 +32,7 @@ function BarChart({ data, renk = '#111', yukseklik = 160 }) {
   )
 }
 
-function LineChart({ data, renk = '#8b5cf6', yukseklik = 160 }) {
+function LineChart({ data, renk = '#a3a3a3', yukseklik = 160 }) {
   if (!data || data.length === 0) return <div style={{ color: '#aaa', fontSize: '13px', padding: '20px 0' }}>Veri yok</div>
   const width = 100
   const height = yukseklik
@@ -358,7 +358,7 @@ function IstatistikSayfasi() {
           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
             <span style={{ fontSize: '13px', width: '120px', flexShrink: 0, color: '#fff' }}>{k.isim}</span>
             <div style={{ flex: 1, background: 'rgba(255,255,255,0.06)', borderRadius: '999px', height: '10px', overflow: 'hidden' }}>
-              <div style={{ width: `${(k.sayi/(katDagilim[0]?.sayi||1))*100}%`, background: 'linear-gradient(90deg, #8b5cf6, #d8b4fe)', height: '100%', borderRadius: '999px', transition: 'width 0.3s' }} />
+              <div style={{ width: `${(k.sayi/(katDagilim[0]?.sayi||1))*100}%`, background: 'linear-gradient(90deg, #a3a3a3, #e1e1e1)', height: '100%', borderRadius: '999px', transition: 'width 0.3s' }} />
             </div>
             <span style={{ fontSize: '13px', color: TEXT_SOFT, width: '30px', textAlign: 'right' }}>{k.sayi}</span>
           </div>
@@ -716,7 +716,7 @@ function OkumaSayilariSayfasi() {
             return (
               <div key={kayit.id} style={{ padding: '14px', borderRadius: '18px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '12px' }}>
-                  <span style={{ padding: '5px 10px', borderRadius: '999px', background: 'rgba(139,92,246,0.16)', color: '#e9d5ff', fontSize: '10px', fontWeight: 800, letterSpacing: '1px', textTransform: 'uppercase' }}>{donemEtiketi}</span>
+                  <span style={{ padding: '5px 10px', borderRadius: '999px', background: 'rgba(255,255,255,0.16)', color: '#e8e8e8', fontSize: '10px', fontWeight: 800, letterSpacing: '1px', textTransform: 'uppercase' }}>{donemEtiketi}</span>
                   <span style={{ fontSize: '11px', color: TEXT_SUBTLE }}>{kayit.donem_anahtari}</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -733,7 +733,7 @@ function OkumaSayilariSayfasi() {
                       {rozet?.ikon ? `${rozet.ikon} ` : ''}{rozet?.isim || 'Liderlik ödülü'}
                     </div>
                     {unvan?.isim ? (
-                      <div style={{ fontSize: '11px', color: '#d8b4fe', marginTop: '3px' }}>{unvan.isim}</div>
+                      <div style={{ fontSize: '11px', color: '#e1e1e1', marginTop: '3px' }}>{unvan.isim}</div>
                     ) : null}
                   </div>
                   <div style={{ marginLeft: 'auto', textAlign: 'right' }}>
@@ -1085,7 +1085,7 @@ function SerilerSayfasi() {
               </div>
               <div>
                 <div style={{ display:'flex',gap:'6px',flexWrap:'wrap',marginBottom:'10px' }}>
-                  <span style={{ padding:'4px 10px',borderRadius:'999px',background:'#16a34a',color:'#fff',fontSize:'10px',fontWeight:700,letterSpacing:'1px',textTransform:'uppercase' }}>{form.durum || 'Devam Eden'}</span>
+                  <span style={{ padding:'4px 10px',borderRadius:'999px',background:'#404040',color:'#fff',fontSize:'10px',fontWeight:700,letterSpacing:'1px',textTransform:'uppercase' }}>{form.durum || 'Devam Eden'}</span>
                   {(kategoriler.find(k=>k.id===form.kategori_id)?.isim || form.kategori) && <span style={{ padding:'4px 10px',borderRadius:'999px',background:'rgba(255,255,255,0.12)',color:'#fff',fontSize:'10px',fontWeight:700,letterSpacing:'1px',textTransform:'uppercase' }}>{kategoriler.find(k=>k.id===form.kategori_id)?.isim || form.kategori}</span>}
                 </div>
                 <div style={{ fontFamily:"'Bebas Neue', sans-serif",fontSize:'42px',lineHeight:0.9,color:'#fff',marginBottom:'10px' }}>{(form.baslik || 'Seri Başlığı').toUpperCase()}</div>
@@ -1104,7 +1104,7 @@ function SerilerSayfasi() {
         <div style={LB}>Türler</div>
         <div style={{ display:'flex',flexWrap:'wrap',gap:'8px' }}>
           {turler.map(t=>(
-            <button key={t.id} onClick={()=>setForm(f=>({...f,turler:f.turler.includes(t.id)?f.turler.filter(x=>x!==t.id):[...f.turler,t.id]}))} style={{...BS,background:form.turler.includes(t.id)?'#111':'#f5f4f0',color:form.turler.includes(t.id)?'#fff':'#111',border:form.turler.includes(t.id)?'none':'1px solid #e8e6e0'}}>{t.isim}</button>
+            <button key={t.id} onClick={()=>setForm(f=>({...f,turler:f.turler.includes(t.id)?f.turler.filter(x=>x!==t.id):[...f.turler,t.id]}))} style={{...BS,background:form.turler.includes(t.id)?'#111':'#f4f4f4',color:form.turler.includes(t.id)?'#fff':'#111',border:form.turler.includes(t.id)?'none':'1px solid #e8e8e8'}}>{t.isim}</button>
           ))}
         </div>
       </div>
@@ -1358,7 +1358,7 @@ function BolumlerSayfasi() {
       <div style={{ ...CARD_INNER,padding:'16px',marginBottom:'16px' }}>
         <div style={{ fontSize:'13px',fontWeight:600,marginBottom:'12px' }}>Yayın Durumu</div>
         <div style={{ display:'grid',gridTemplateColumns:'repeat(3, minmax(0, 1fr))',gap:'8px',marginBottom:form.yayin_durumu==='planlandi'?'12px':0 }}>
-          {[['yayinda','Şimdi'],['planlandi','Planla'],['taslak','Taslak']].map(([value,label])=><button type="button" key={value} onClick={()=>setForm(f=>({...f,yayin_durumu:value}))} style={{...BS,borderRadius:'10px',background:form.yayin_durumu===value?'rgba(214,173,77,0.16)':undefined}}>{label}</button>)}
+          {[['yayinda','Şimdi'],['planlandi','Planla'],['taslak','Taslak']].map(([value,label])=><button type="button" key={value} onClick={()=>setForm(f=>({...f,yayin_durumu:value}))} style={{...BS,borderRadius:'10px',background:form.yayin_durumu===value?'rgba(255,255,255,0.16)':undefined}}>{label}</button>)}
         </div>
         {form.yayin_durumu==='planlandi'&&<input type="datetime-local" value={form.yayin_tarihi || ''} onChange={e=>setForm(f=>({...f,yayin_tarihi:e.target.value}))} style={I} />}
       </div>
@@ -1857,7 +1857,7 @@ function AnaSayfaSayfasi() {
                   {heroForm.arka_plan_x ?? 50}% / {heroForm.arka_plan_y ?? 50}%
                 </div>
                 <div style={{ position:'absolute', left:'16px', bottom:'16px', zIndex:1 }}>
-                  <div style={{ display:'inline-flex', padding:'4px 10px', borderRadius:'999px', background:'#f59e0b', color:'#fff', fontSize:'10px', fontWeight:700, marginBottom:'10px', letterSpacing:'1px', textTransform:'uppercase' }}>
+                  <div style={{ display:'inline-flex', padding:'4px 10px', borderRadius:'999px', background:'#c2c2c2', color:'#fff', fontSize:'10px', fontWeight:700, marginBottom:'10px', letterSpacing:'1px', textTransform:'uppercase' }}>
                     {heroForm.badge || 'Badge'}
                   </div>
                   <div style={{ color:'#fff', fontFamily:"'Bebas Neue', sans-serif", fontSize:'32px', lineHeight:0.92, marginBottom:'8px' }}>

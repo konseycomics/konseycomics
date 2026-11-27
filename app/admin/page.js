@@ -14,6 +14,7 @@ import { saveSeriesTitle, validateSeriesTitle } from '../lib/seriesTitle'
 import { canManageSection, canUseStaffPrivileges, isFounder } from '../lib/roles'
 import PreviewRefreshControl from '../../cloudflare/free-preview/refresh-control'
 import './editorial.css'
+import { AdminHome, AdminNavigation } from './workspace'
 
 function BarChart({ data, renk = '#111', yukseklik = 160 }) {
   if (!data || data.length === 0) return <div style={{ color: '#aaa', fontSize: '13px', padding: '20px 0' }}>Veri yok</div>
@@ -79,7 +80,8 @@ export default function Admin() {
   const [giris, setGiris] = useState(false)
   const [rol, setRol] = useState('okuyucu')
   const [yukleniyor, setYukleniyor] = useState(true)
-  const [aktif, setAktif] = useState('yayin')
+  const [aktif, setAktif] = useState('panel')
+  const [userId, setUserId] = useState(null)
   const router = useRouter()
 
   useEffect(() => {
@@ -92,7 +94,7 @@ export default function Admin() {
       const { data: profil } = await supabase.from('profiller').select('rol, askiya_alindi').eq('id', session.user.id).single()
       if (canUseStaffPrivileges(profil)) {
         setRol(profil.rol)
-        if (!isFounder(profil.rol)) setAktif('yayin')
+        setUserId(session.user.id)
         setGiris(true)
         if (isFounder(profil.rol)) fetch('/api/leaderboard/sync', {
           method: 'POST',
@@ -140,23 +142,9 @@ export default function Admin() {
   const gorunenMenu = menu.map(group => ({ ...group, items: group.items.filter(item => canManageSection(rol, item.key)) })).filter(group => group.items.length)
   return (
     <div className="editorial-admin">
-      <header className="editorial-bar">
-        <h1>Yönetim Paneli</h1>
-        <div>
-          <Link href="/">Siteye Dön</Link>
-          <button className="editorial-exit" onClick={async () => { const { error } = await supabase.auth.signOut(); if (!error) router.replace('/') }}>Çıkış</button>
-        </div>
-      </header>
-      <nav className="editorial-nav" aria-label="Panel bölümleri">
-        {gorunenMenu.flatMap(group => group.items).filter(item => ['yayin', 'seriler', 'bolumler', 'istatistik'].includes(item.key)).sort((a,b) => ['yayin','seriler','bolumler','istatistik'].indexOf(a.key) - ['yayin','seriler','bolumler','istatistik'].indexOf(b.key)).map(item => (
-          <button key={item.key} aria-current={aktif === item.key ? 'page' : undefined} onClick={() => setAktif(item.key)}>{item.label}</button>
-        ))}
-        <select aria-label="Diğer panel bölümleri" value={gorunenMenu.flatMap(group => group.items).some(item => item.key === aktif && !['yayin','seriler','bolumler','istatistik'].includes(aktif)) ? aktif : ''} onChange={event => { if (event.target.value) setAktif(event.target.value) }}>
-          <option value="">Diğer İşlemler</option>
-          {gorunenMenu.flatMap(group => group.items).filter(item => !['yayin','seriler','bolumler','istatistik'].includes(item.key)).map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
-        </select>
-      </nav>
+      <AdminNavigation items={gorunenMenu.flatMap(group => group.items)} active={aktif} onSelect={setAktif} onExit={async () => { const { error } = await supabase.auth.signOut(); if (!error) router.replace('/') }} />
       <main className="editorial-main">
+          {aktif === 'panel' && <AdminHome db={supabase} userId={userId} items={gorunenMenu.flatMap(group => group.items)} onSelect={setAktif} />}
           <PreviewRefreshControl />
           {aktif === 'istatistik' && isFounder(rol) && <IstatistikSayfasi />}
           {aktif === 'okuma' && isFounder(rol) && <OkumaSayilariSayfasi />}

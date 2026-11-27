@@ -288,10 +288,10 @@ export function YayinMerkeziSayfasi() {
       />
       <Msg text={msg} />
 
-      <div className="editorial-publish">
-        <div style={{ display:'grid',gap:'16px' }}>
-          <Surface>
-            <div style={{ display:'flex',alignItems:'center',gap:'9px',fontSize:'15px',fontWeight:800,marginBottom:'18px' }}><Library size={18} /> 1. Seri</div>
+      <div className="publish-desk">
+        <div className="publish-fields">
+
+            <div style={{ display:'flex',alignItems:'center',gap:'9px',fontSize:'15px',fontWeight:800,marginBottom:'18px' }}><Library size={18} /> Seri</div>
             <div style={{ display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px',marginBottom:'16px' }}>
               <button type="button" onClick={()=>setForm(current=>({...current,seri_tipi:'mevcut',eser_sahibi_id:''}))} style={{...BS,borderRadius:'10px',minHeight:'42px',background:form.seri_tipi==='mevcut'?'rgba(214,173,77,0.16)':undefined,borderColor:form.seri_tipi==='mevcut'?'#6b5728':undefined}}>Mevcut Seri</button>
               <button type="button" onClick={()=>setForm(current=>({...current,seri_tipi:'yeni',seri_id:'',eser_sahibi_id:''}))} style={{...BS,borderRadius:'10px',minHeight:'42px',background:form.seri_tipi==='yeni'?'rgba(214,173,77,0.16)':undefined,borderColor:form.seri_tipi==='yeni'?'#6b5728':undefined}}><Plus size={14} /> Hızlı Seri Oluştur</button>
@@ -324,10 +324,8 @@ export function YayinMerkeziSayfasi() {
                 />
               </div>
             )}
-          </Surface>
 
-          <Surface>
-            <div style={{ display:'flex',alignItems:'center',gap:'9px',fontSize:'15px',fontWeight:800,marginBottom:'18px' }}><PenLine size={18} /> 2. Bölüm</div>
+            <div style={{ display:'flex',alignItems:'center',gap:'9px',fontSize:'15px',fontWeight:800,marginBottom:'18px' }}><PenLine size={18} /> Bölüm</div>
             <div style={{ display:'grid',gridTemplateColumns:'110px minmax(0,1fr) 120px',gap:'12px',marginBottom:'14px' }}>
               <div><div style={LB}>Sayı</div><input type="number" min="1" value={form.sayi} onChange={e=>setForm(current=>({...current,sayi:e.target.value}))} style={I} /></div>
               <div><div style={LB}>Başlık</div><input value={form.baslik} onChange={e=>setForm(current=>({...current,baslik:e.target.value}))} style={I} /></div>
@@ -336,53 +334,25 @@ export function YayinMerkeziSayfasi() {
             <div style={{ display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:'12px',marginBottom:'14px' }}>
               {[['cevirmen_id','Çevirmen'],['balonlama_id','Balonlama'],['grafik_id','Grafik']].map(([key,label])=><div key={key}><div style={LB}>{label}</div><select value={form[key]} onChange={e=>setForm(current=>({...current,[key]:e.target.value}))} style={S}><option value="">Seçilmedi</option>{ekip.map(item=><option key={item.id} value={item.id}>{item.isim}</option>)}</select></div>)}
             </div>
-            <details><summary style={{ cursor:'pointer',color:TEXT_SOFT,fontSize:'12px',fontWeight:700 }}>İndirme ve Drive bağlantıları</summary><div style={{ display:'grid',gap:'10px',marginTop:'12px' }}><input value={form.drive_link} onChange={e=>setForm(current=>({...current,drive_link:e.target.value}))} style={I} placeholder="Drive bağlantısı" /><div style={{ display:'grid',gridTemplateColumns:'1fr 1fr',gap:'10px' }}><input value={form.pdf_indirme_link} onChange={e=>setForm(current=>({...current,pdf_indirme_link:e.target.value}))} style={I} placeholder="PDF bağlantısı" /><input value={form.cbr_indirme_link} onChange={e=>setForm(current=>({...current,cbr_indirme_link:e.target.value}))} style={I} placeholder="CBR bağlantısı" /></div></div></details>
-          </Surface>
+            <div style={{ display:'grid',gap:'10px',marginTop:'12px' }}><input value={form.drive_link} onChange={e=>setForm(current=>({...current,drive_link:e.target.value}))} style={I} placeholder="Drive bağlantısı" /><div style={{ display:'grid',gridTemplateColumns:'1fr 1fr',gap:'10px' }}><input value={form.pdf_indirme_link} onChange={e=>setForm(current=>({...current,pdf_indirme_link:e.target.value}))} style={I} placeholder="PDF bağlantısı" /><input value={form.cbr_indirme_link} onChange={e=>setForm(current=>({...current,cbr_indirme_link:e.target.value}))} style={I} placeholder="CBR bağlantısı" /></div></div>
+        </div>
+        <div className="publish-pages">
 
-          <Surface>
-            <div style={{ display:'flex',alignItems:'center',justifyContent:'space-between',gap:'12px',marginBottom:'16px' }}><div style={{ display:'flex',alignItems:'center',gap:'9px',fontSize:'15px',fontWeight:800 }}><ImagePlus size={18} /> 3. Okuyucu Sayfaları</div><span style={{ color:TEXT_SUBTLE,fontSize:'12px' }}>{form.sayfa_gorselleri.length} sayfa</span></div>
+            <div style={{ display:'flex',alignItems:'center',justifyContent:'space-between',gap:'12px',marginBottom:'16px' }}><div style={{ display:'flex',alignItems:'center',gap:'9px',fontSize:'15px',fontWeight:800 }}><ImagePlus size={18} /> Okuyucu Sayfaları</div><span style={{ color:TEXT_SUBTLE,fontSize:'12px' }}>{form.sayfa_gorselleri.length} sayfa</span></div>
             <CokluResimYukle gorseller={form.sayfa_gorselleri} onChange={liste=>setForm(current=>({...current,sayfa_gorselleri:liste}))} />
-          </Surface>
+        </div>
+        <div className="publish-release">
 
-          <Surface>
-            <div style={{ display:'flex',alignItems:'center',gap:'9px',fontSize:'15px',fontWeight:800,marginBottom:'18px' }}><CalendarClock size={18} /> 4. Yayın Zamanı</div>
+            <div style={{ display:'flex',alignItems:'center',gap:'9px',fontSize:'15px',fontWeight:800,marginBottom:'18px' }}><CalendarClock size={18} /> Yayın Zamanı</div>
             <div style={{ display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:'8px',marginBottom:'14px' }}>
               {[['simdi','Şimdi Yayınla',Send],['planla','Tarih Planla',CalendarClock],['taslak','Taslak Kaydet',PenLine]].map(([value,label,Icon])=><button type="button" key={value} onClick={()=>setForm(current=>({...current,yayin_sekli:value}))} style={{...BS,minHeight:'48px',borderRadius:'10px',display:'inline-flex',alignItems:'center',justifyContent:'center',gap:'7px',background:form.yayin_sekli===value?'rgba(214,173,77,0.16)':undefined,borderColor:form.yayin_sekli===value?'#6b5728':undefined}}><Icon size={15} /> {label}</button>)}
             </div>
             {form.yayin_sekli === 'planla' && <div><div style={LB}>Yayın Tarihi ve Saati</div><input type="datetime-local" value={form.yayin_zamani} onChange={e=>setForm(current=>({...current,yayin_zamani:e.target.value}))} style={{...I,maxWidth:'320px'}} /></div>}
-          </Surface>
 
-          <Surface>
             <label style={{ display:'flex',alignItems:'center',gap:'10px',cursor:'pointer',fontSize:'14px',fontWeight:800 }}><input type="checkbox" checked={form.slider_ekle} onChange={e=>setForm(current=>({...current,slider_ekle:e.target.checked}))} /><Sparkles size={17} /> Ana sayfa slider’ına ekle</label>
-            {form.slider_ekle && <div style={{ display:'grid',gridTemplateColumns:'150px minmax(0,1fr)',gap:'16px',marginTop:'16px',alignItems:'start' }}><ResimYukle bucket="site" width="150px" height="86px" onizleme={sliderOnizleme || form.slider_arka_plan_url} onChange={(url,preview)=>{setForm(current=>({...current,slider_arka_plan_url:url}));setSliderOnizleme(preview)}} /><div><div style={LB}>Slider Bitiş Zamanı</div><input type="datetime-local" value={form.slider_bitis_zamani} onChange={e=>setForm(current=>({...current,slider_bitis_zamani:e.target.value}))} style={I} /><div style={{ color:TEXT_SUBTLE,fontSize:'11px',marginTop:'7px' }}>Boş bırakılırsa sen kaldırana kadar kalır.</div></div></div>}
-          </Surface>
-
-
+            {form.slider_ekle && <div style={{ display:'grid',gridTemplateColumns:'150px minmax(0,1fr)',gap:'16px',marginTop:'16px',alignItems:'start' }}><ResimYukle bucket="site" width="150px" height="86px" onizleme={sliderOnizleme || form.slider_arka_plan_url} onChange={(url,preview)=>{setForm(current=>({...current,slider_arka_plan_url:url}));setSliderOnizleme(preview)}} /><div><div style={LB}>Slider Bitiş Zamanı</div><input type="datetime-local" value={form.slider_bitis_zamani} onChange={e=>setForm(current=>({...current,slider_bitis_zamani:e.target.value}))} style={I} /><div style={{ color:TEXT_SUBTLE,fontSize:'11px',marginTop:'7px' }}></div></div></div>}
           <button type="button" onClick={yayiniKaydet} disabled={kaydediliyor} style={{...BP,minHeight:'52px',borderRadius:'12px',display:'inline-flex',alignItems:'center',justifyContent:'center',gap:'9px',fontSize:'13px',opacity:kaydediliyor ? .65 : 1}}>{kaydediliyor ? <Clock3 size={17} /> : <Check size={17} />}{kaydediliyor ? 'Kaydediliyor' : form.yayin_sekli === 'planla' ? 'Yayını Planla' : form.yayin_sekli === 'taslak' ? 'Taslağı Kaydet' : 'Şimdi Yayınla'}</button>
         </div>
-
-        <aside style={{ display:'grid',gap:'14px',position:'sticky',top:'112px' }}>
-          <Surface>
-            <div style={{ ...LB,marginBottom:'12px' }}>Yayın Özeti</div>
-            <div style={{ display:'grid',gap:'12px' }}>
-              <div><div style={{ color:TEXT_SUBTLE,fontSize:'10px' }}>SERİ</div><strong style={{ fontSize:'14px' }}>{form.seri_tipi==='yeni' ? form.yeni_seri_baslik || 'Yeni seri' : seciliSeri?.baslik || 'Seçilmedi'}</strong></div>
-              <div><div style={{ color:TEXT_SUBTLE,fontSize:'10px' }}>BÖLÜM</div><strong style={{ fontSize:'14px' }}>#{form.sayi || '—'} {form.baslik || 'Başlık bekleniyor'}</strong></div>
-              <div><div style={{ color:TEXT_SUBTLE,fontSize:'10px' }}>ZAMAN</div><strong style={{ fontSize:'13px',color:'#e0b74c' }}>{form.yayin_sekli==='simdi'?'Hemen':form.yayin_sekli==='taslak'?'Taslak':tarihYaz(yayinTarihi)}</strong></div>
-              <div><div style={{ color:TEXT_SUBTLE,fontSize:'10px' }}>SAYFALAR</div><strong style={{ fontSize:'14px' }}>{form.sayfa_gorselleri.length}</strong></div>
-            </div>
-          </Surface>
-
-
-          <Surface>
-            <div style={{ display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:'12px' }}><div style={{ display:'flex',alignItems:'center',gap:'7px',fontSize:'13px',fontWeight:800 }}><CalendarClock size={16} /> Yaklaşan</div><span style={{ color:TEXT_SUBTLE,fontSize:'11px' }}>{gelecekYayinlar.length}</span></div>
-            <div style={{ display:'grid',gap:'8px' }}>{gelecekYayinlar.slice(0,6).map(item=><div key={item.id} style={{ ...CARD_INNER,padding:'11px' }}><strong style={{ display:'block',fontSize:'12px',lineHeight:1.4 }}>{item.seriler?.baslik} · #{item.sayi}</strong><span style={{ display:'block',marginTop:'4px',color:'#e0b74c',fontSize:'10px' }}>{tarihYaz(item.yayin_tarihi)}</span></div>)}{gelecekYayinlar.length===0&&<div style={{ color:TEXT_SUBTLE,fontSize:'12px' }}>Planlanmış yayın yok.</div>}</div>
-          </Surface>
-
-          <Surface>
-            <div style={{ display:'flex',alignItems:'center',gap:'7px',fontSize:'13px',fontWeight:800,marginBottom:'12px' }}><Eye size={16} /> Son Kayıtlar</div>
-            <div style={{ display:'grid',gap:'9px' }}>{sonYayinlar.map(item=>{const durum=yayinBilgisi(item);return <div key={item.id} style={{ display:'grid',gridTemplateColumns:'8px minmax(0,1fr)',gap:'9px',alignItems:'start' }}><i style={{ width:'7px',height:'7px',marginTop:'5px',borderRadius:'50%',background:durum.color }} /><div><strong style={{ display:'block',fontSize:'11px' }}>{item.seriler?.baslik} · #{item.sayi}</strong><span style={{ color:TEXT_SUBTLE,fontSize:'9px' }}>{durum.label} · {tarihYaz(item.yayin_tarihi)}</span></div></div>})}</div>
-          </Surface>
-        </aside>
       </div>
     </div>
   )

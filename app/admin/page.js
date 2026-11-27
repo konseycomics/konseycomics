@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '../lib/supabase'
+import { loadAdminChapterPages } from '../lib/adminChapterPages'
 import { ACCENT, ADMIN_BG, BD, BP, BS, CARD, CARD_INNER, CokluResimYukle, I, LB, Msg, PANEL_BG, PANEL_BORDER, PURPLE, ResimYukle, S, SectionTitle, Surface, TABLE_ROW, TABLE_WRAP, TEXT_SOFT, TEXT_SUBTLE, AramaSecim, AramaSecimTek, PANEL_BG_STRONG } from './ui'
 import { ForumModerasyonSayfasi, KonseySayfasi, KullanicilarSayfasi, PlanetSayfasi, YorumlarSayfasi } from './sections/community'
 import { SayfalarSayfasi, SosyalMedyaSayfasi } from './sections/vitrin'
@@ -1378,19 +1379,18 @@ function BolumlerSayfasi() {
 
   useEffect(() => { fetchHepsi() }, [])
   async function fetchHepsi() {
+    try {
     const [b,s,e,sayfalar] = await Promise.all([
       supabase.from('bolumler').select('*, seriler(baslik)').order('created_at',{ascending:false}),
       supabase.from('seriler').select('id, baslik').order('baslik'),
       supabase.from('ekip').select('*').order('isim'),
-      supabase.from('bolum_sayfalari').select('bolum_id, sira, gorsel_url').order('sira'),
+      loadAdminChapterPages(supabase),
     ])
-    const sayfaMap = (sayfalar.data || []).reduce((map, item) => {
-      const key = String(item.bolum_id)
-      if (!map[key]) map[key] = []
-      map[key].push(item.gorsel_url)
-      return map
-    }, {})
-    setBolumler(b.data||[]); setSeriler(s.data||[]); setEkip(e.data||[]); setBolumSayfaMap(sayfaMap)
+    if (b.error || s.error || e.error) throw b.error || s.error || e.error
+    setBolumler(b.data||[]); setSeriler(s.data||[]); setEkip(e.data||[]); setBolumSayfaMap(sayfalar)
+    } catch (error) {
+      setMsg(`❌ Bölüm listesi tam yüklenemedi: ${error.message}. Lütfen yeniden deneyin.`)
+    }
   }
 
   async function kaydetBolumSayfalari(bolumId, sayfalar) {

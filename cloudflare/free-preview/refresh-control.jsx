@@ -17,31 +17,43 @@ export default function PreviewRefreshControl() {
     if (!visible) return
     let active = true
     let timer
+    const controller = new AbortController()
+    const deadline = Date.now() + 180_000
     async function poll() {
       try {
         const { data: { session } } = await supabase.auth.getSession()
-        if (!session?.access_token) return
-        const response = await fetch('/api/preview/refresh', { headers: { Authorization: `Bearer ${session.access_token}` } })
+        if (!active) return
+        if (!session?.access_token) throw new Error('Oturum bulunamadı.')
+        const response = await fetch('/api/preview/refresh', {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]),
+        })
         const result = await response.json()
         if (!active) return
-        if (!response.ok) throw new Error(`${result.error || 'Yenileme durumu okunamadi.'}${result.code ? ` (${result.code})` : ''}`)
+        if (!response.ok) throw new Error(`Yenileme durumu okunamadı.${result.code ? ` (${result.code})` : ''}`)
         setState(result)
-        if (['pending', 'starting', 'queued', 'waiting'].includes(result.status)) timer = setTimeout(poll, 10000)
-      } catch (error) { if (active) setError(error.message) }
+        setError('')
+        if (['pending', 'starting', 'queued', 'waiting'].includes(result.status)) {
+          if (Date.now() >= deadline) setError('Yenileme henüz tamamlanmadı. Durumunu yeniden kontrol edebilirsin.')
+          else timer = setTimeout(poll, 10000)
+        }
+      } catch (error) {
+        if (active) setError(error.name === 'TimeoutError' ? 'Durum sorgusu zaman aşımına uğradı.' : error.message)
+      }
     }
     poll()
-    return () => { active = false; clearTimeout(timer) }
+    return () => { active = false; controller.abort(); clearTimeout(timer) }
   }, [visible, pollKey])
   async function refresh() {
     setBusy(true); setError('')
     try {
       const { data: { session } } = await supabase.auth.getSession()
-      if (!session?.access_token) throw new Error('Oturum bulunamadi.')
-      const response = await fetch('/api/preview/refresh', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' }, body: '{}' })
+      if (!session?.access_token) throw new Error('Oturum bulunamadı.')
+      const response = await fetch('/api/preview/refresh', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(15_000) })
       const result = await response.json()
-      if (!response.ok || ['failed', 'not_configured', 'new_code_push_required', 'snapshot_unavailable'].includes(result.state)) throw new Error(`${result.error || 'Yenileme baslatilamadi; durumunu kontrol etmeliyiz.'}${result.code ? ` (${result.code})` : ''}`)
+      if (!response.ok || ['failed', 'not_configured', 'new_code_push_required', 'snapshot_unavailable'].includes(result.state)) throw new Error(`Yenileme başlatılamadı.${result.code ? ` (${result.code})` : ''}`)
       setState({ status: 'queued' }); setPollKey(key => key + 1)
-    } catch (error) { setError(error.message) }
+    } catch (error) { setError(error.name === 'TimeoutError' ? 'İstek zaman aşımına uğradı. Yeni istek göndermeden önce durumu kontrol et.' : error.message) }
     finally { setBusy(false) }
   }
   if (!visible) return null
@@ -51,5 +63,6 @@ export default function PreviewRefreshControl() {
       <RefreshCw size={16} aria-hidden="true" /> Sayfaları yenile
     </button>
     <span role={error ? 'alert' : 'status'} style={{ fontSize: '12px', color: error ? '#fca5a5' : '#aaa', overflowWrap: 'anywhere' }}>{error || labels[state?.status] || 'Durum kontrol ediliyor'}</span>
+    {error && <button type="button" onClick={() => { setError(''); setPollKey(key => key + 1) }}>Durumu Kontrol Et</button>}
   </div>
 }

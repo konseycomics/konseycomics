@@ -27,7 +27,7 @@ export function SayfalarSayfasi() {
 
   if (mod==='form') return (
     <div style={{ maxWidth:'600px' }}>
-      <SectionTitle eyebrow="Vitrin" title={duzenleKey ? 'Sayfa Duzenle' : 'Yeni Sayfa'} description="Kurumsal veya statik icerikleri ayni panel diliyle yonet. Yayin durumu ve URL yapisi burada kontrol edilir." action={<button onClick={()=>{setMod('liste');setForm(bos);setDuzenleKey(null)}} style={BS}>Listeye Don</button>} />
+      <SectionTitle title={duzenleKey ? 'Sayfayı Düzenle' : 'Yeni Sayfa'} action={<button onClick={()=>{setMod('liste');setForm(bos);setDuzenleKey(null)}} style={BS}>Listeye Dön</button>} />
       <Msg text={msg} />
       <Surface style={{ padding:'24px' }}>
         <div style={{ marginBottom:'12px' }}><div style={LB}>Başlık</div><input value={form.baslik} onChange={e=>setForm(f=>({...f,baslik:e.target.value,slug:slugOlustur(e.target.value)}))} style={I} /></div>
@@ -41,18 +41,8 @@ export function SayfalarSayfasi() {
 
   return (
     <div>
-      <SectionTitle eyebrow="Vitrin" title="Sayfalar" description="Hakkimizda, iletisim ve diger statik icerikleri merkezi bir arsiv gibi yonet." action={<button onClick={()=>setMod('form')} style={BP}>Yeni Sayfa</button>} />
+      <SectionTitle title="Sayfalar" action={<button onClick={()=>setMod('form')} style={BP}>Yeni Sayfa</button>} />
       <Surface style={{ padding:'18px', marginBottom:'18px' }}>
-        <div style={{ display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(180px, 1fr))',gap:'12px',marginBottom:'16px' }}>
-          <div style={{ ...CARD_INNER, padding:'16px' }}>
-            <div style={LB}>Toplam Sayfa</div>
-            <div style={{ fontFamily:"'Bebas Neue', sans-serif", fontSize:'42px', lineHeight:0.9 }}>{sayfalar.length}</div>
-          </div>
-          <div style={{ ...CARD_INNER, padding:'16px' }}>
-            <div style={LB}>Yayindaki</div>
-            <div style={{ fontFamily:"'Bebas Neue', sans-serif", fontSize:'42px', lineHeight:0.9 }}>{sayfalar.filter(s => s.deger?.yayinda).length}</div>
-          </div>
-        </div>
         <div style={TABLE_WRAP}>
           {sayfalar.map((s,i)=>(
             <div key={s.anahtar} style={{ display:'flex',alignItems:'center',gap:'12px',padding:'14px 16px',borderBottom:i<sayfalar.length-1?TABLE_ROW.borderBottom:'none' }}>
@@ -86,7 +76,7 @@ export function SosyalMedyaSayfasi() {
 
   return (
     <div style={{ maxWidth:'500px' }}>
-      <SectionTitle eyebrow="Vitrin" title="Sosyal Medya" description="Footer ve kurumsal vitrin baglantilarini tek yerden guncelle." />
+      <SectionTitle title="Sosyal Medya" />
       <Msg text={msg} />
       <Surface style={{ padding:'24px' }}>
         {[['instagram','Instagram','https://instagram.com/konseycomics'],['twitter','Twitter / X','https://x.com/konseycomics'],['discord','Discord','https://discord.gg/...'],['youtube','YouTube','https://youtube.com/@konseycomics'],['facebook','Facebook','https://facebook.com/konseycomics']].map(([key,label,ph])=>(

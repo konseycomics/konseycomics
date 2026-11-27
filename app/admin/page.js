@@ -330,45 +330,21 @@ function IstatistikSayfasi() {
   return (
     <div>
       <SectionTitle title="İstatistikler" />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '24px' }}>
-        {[{label:'Toplam Seri',deger:istat?.seri,emoji:'📚'},{label:'Toplam Kullanici',deger:istat?.kullanici,emoji:'👥'},{label:'Toplam Yorum',deger:istat?.yorum,emoji:'💬'}].map(k => (
-          <Surface key={k.label} style={{ padding: '24px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px' }}>
-              <div style={{ ...LB, marginBottom: 0 }}>{k.label}</div>
-              <div style={{ width: '42px', height: '42px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(139,92,246,0.16)', border: '1px solid rgba(139,92,246,0.3)' }}>{k.emoji}</div>
-            </div>
-            <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '54px', lineHeight: 0.9 }}>{istat ? k.deger : '–'}</div>
-            <div style={{ fontSize: '13px', color: TEXT_SOFT, marginTop: '6px' }}>Genel panel ozeti</div>
-          </Surface>
-        ))}
-        <Surface style={{ padding: '24px', background: 'linear-gradient(135deg, rgba(139,92,246,0.22), rgba(255,255,255,0.04))' }}>
-          <div style={{ ...LB, marginBottom: '12px' }}>Bugun Oncelik</div>
-          <div style={{ fontSize: '20px', fontWeight: 700, marginBottom: '8px' }}>Icerik akisina odaklan</div>
-          <div style={{ fontSize: '13px', color: TEXT_SOFT, lineHeight: 1.7 }}>Tekil ziyaretci trendlerini ve iceriklerin ham acilis/goruntulenme akisini tek bakista gorebilirsin.</div>
-        </Surface>
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', marginBottom: '24px' }}>
+      <dl className="workspace-metrics">
         {[
-          { label: 'Bugün Tekil Ziyaretçi', deger: ziyaretOzet.bugun, alt: 'Bugün siteye giren tekil kişi' },
-          { label: 'Dün Tekil Ziyaretçi', deger: ziyaretOzet.dun, alt: 'Dün siteye giren tekil kişi' },
-          { label: 'Haftalık Tekil', deger: ziyaretOzet.hafta, alt: 'Son 7 gündeki tekil kişi' },
-          { label: 'Aylık Tekil', deger: ziyaretOzet.ay, alt: 'Son 30 gündeki tekil kişi' },
-        ].map((kart) => (
-          <Surface key={kart.label} style={{ padding: '22px' }}>
-            <div style={{ ...LB, marginBottom: '12px' }}>{kart.label}</div>
-            <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '46px', lineHeight: 0.9 }}>{kart.deger}</div>
-            <div style={{ fontSize: '12px', color: TEXT_SOFT, marginTop: '8px', lineHeight: 1.6 }}>{kart.alt}</div>
-          </Surface>
-        ))}
-      </div>
+          ['Seriler', istat.seri], ['Kullanıcılar', istat.kullanici], ['Yorumlar', istat.yorum],
+          ['Bugünkü ziyaretçiler', ziyaretOzet.bugun], ['Dünkü ziyaretçiler', ziyaretOzet.dun],
+          ['Son 7 gün', ziyaretOzet.hafta], ['Son 30 gün', ziyaretOzet.ay],
+        ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value == null ? '—' : Number(value).toLocaleString('tr-TR')}</dd></div>)}
+      </dl>
       <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', flexWrap: 'wrap' }}>
-        {[['bugun','Bugun'],['hafta','Bu Hafta'],['ay','Bu Ay']].map(([val,label]) => (
+        {[['bugun','Bugün'],['hafta','Bu Hafta'],['ay','Bu Ay']].map(([val,label]) => (
           <button key={val} onClick={() => setZamanFiltre(val)} style={{ ...BS, background: zamanFiltre===val ? ACCENT : PANEL_BG, color: zamanFiltre===val ? '#111' : '#fff', border: zamanFiltre===val ? 'none' : PANEL_BORDER }}>{label}</button>
         ))}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '20px' }}>
         <Surface>
-          <div style={{ fontSize: '13px', fontWeight: 700, marginBottom: '16px' }}>Yeni Kayitlar</div>
+          <div style={{ fontSize: '13px', fontWeight: 700, marginBottom: '16px' }}>Yeni Kayıtlar</div>
           <BarChart data={kayitGrafik} renk={ACCENT} />
         </Surface>
         <Surface>
@@ -668,7 +644,7 @@ function OkumaSayilariSayfasi() {
 
   return (
     <div>
-      <SectionTitle eyebrow="Icerik Performansi" title="Okuma Sayilari" description="Seri ve bölüm görüntülenmelerini tek yerde takip edelim. Burası özellikle hangi içeriklerin gerçekten açıldığını hızlı görmek için ayrıldı." />
+      <SectionTitle title="Okuma Sayıları" />
 
       <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', flexWrap: 'wrap' }}>
         {[
@@ -872,7 +848,6 @@ function SerilerSayfasi() {
   const [kayitliKullanicilar, setKayitliKullanicilar] = useState([])
   const [detayVitrinAyarMap, setDetayVitrinAyarMap] = useState({})
   const [mod, setMod] = useState('liste')
-  const [gorunum, setGorunum] = useState('liste')
   const [duzenleId, setDuzenleId] = useState(null)
   const [msg, setMsg] = useState('')
   const [yukleniyor, setYukleniyor] = useState(false)
@@ -937,7 +912,7 @@ function SerilerSayfasi() {
     if (window.location.hostname === 'konseycomics-free-preview.konseycomics.workers.dev' && process.env.NEXT_PUBLIC_PREVIEW_INTERACTIVE !== '1') {
       if (duzenleId) throw new Error('Deneme ortaminda mevcut seriler degistirilemez. Yeni bir test serisi olustur.')
       const { data: { session } } = await supabase.auth.getSession()
-      if (!session?.access_token) throw new Error('Oturum bulunamadi.')
+      if (!session?.access_token) throw new Error('Oturum bulunamadı.')
       const response = await fetch('/api/preview/series', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
         body: JSON.stringify({ baslik: form.baslik, ozet: form.ozet, tur: form.tur, kategori: form.kategori, kategori_id: form.kategori_id, kapak_url: form.kapak_url }),
@@ -1035,25 +1010,20 @@ function SerilerSayfasi() {
     .filter(s => !aramaMetni || s.baslik.toLowerCase().includes(aramaMetni.toLowerCase()))
 
   if (mod==='form') return (
-    <div style={{ maxWidth:'760px' }}>
+    <section>
       <SectionTitle
-        eyebrow="Icerik"
-        title={duzenleId ? 'Seri Duzenle' : 'Yeni Seri'}
-        description="Seri kimligini, kapagini, detay hero alanini ve bagli ekip bilgisini tek akista yonet."
-        action={<button onClick={()=>{setMod('liste');setForm(bos);setDuzenleId(null);setKapakOnizleme(null);setDetayArkaOnizleme(null)}} style={BS}>Listeye Don</button>}
+        title={duzenleId ? 'Seriyi Düzenle' : 'Yeni Seri'}
+        action={<button onClick={()=>{setMod('liste');setForm(bos);setDuzenleId(null);setKapakOnizleme(null);setDetayArkaOnizleme(null)}} style={BS}>Listeye Dön</button>}
       />
-      <div style={{ display:'flex',alignItems:'center',gap:'12px',marginBottom:'24px' }}>
-        <button onClick={()=>{setMod('liste');setForm(bos);setDuzenleId(null);setKapakOnizleme(null);setDetayArkaOnizleme(null)}} style={BS}>← Geri</button>
-        <div style={{ fontSize:'16px',fontWeight:600 }}>{duzenleId?'Seri Düzenle':'Yeni Seri'}</div>
-      </div>
       <Msg text={msg} />
-      <Surface style={{ padding:'24px', marginBottom:'18px' }}>
+      <div className="manage-form">
+      <div>
       <SeriesTitleField enabled={form.unvan_ekle} name={form.unvan_adi} onChange={values=>setForm(f=>({...f,...values}))} />
       <div style={{ display:'flex',gap:'20px',marginBottom:'20px' }}>
         <ResimYukle onizleme={kapakOnizleme} onChange={(url,prev)=>{setForm(f=>({...f,kapak_url:url}));setKapakOnizleme(prev)}} />
         <div style={{ flex:1 }}>
           <div style={{ marginBottom:'12px' }}><div style={LB}>Başlık</div><input value={form.baslik} onChange={e=>setForm(f=>({...f,baslik:e.target.value,slug:slugOlustur(e.target.value)}))} style={I} /></div>
-          <div style={{ marginBottom:'12px' }}><div style={LB}>Slug</div><input value={form.slug} onChange={e=>setForm(f=>({...f,slug:e.target.value}))} style={I} /></div>
+          <div style={{ marginBottom:'12px' }}><div style={LB}>Adres Kısaltması</div><input value={form.slug} onChange={e=>setForm(f=>({...f,slug:e.target.value}))} style={I} /></div>
           <div style={{ display:'grid',gridTemplateColumns:'1fr 1fr',gap:'12px' }}>
             <div><div style={LB}>Eser Biçimi</div><select value={form.tur} onChange={e=>setForm(f=>({...f,tur:e.target.value,durum:e.target.value==='tek'?'Tek Sayılık':f.durum==='Tek Sayılık'?'Devam Eden':f.durum}))} style={S}><option value="seri">Seri</option><option value="tek">Tek Sayılık</option></select></div>
             <div><div style={LB}>Yıl</div><input value={form.yil} onChange={e=>setForm(f=>({...f,yil:e.target.value}))} style={I} type="number" placeholder="2024" /></div>
@@ -1067,12 +1037,14 @@ function SerilerSayfasi() {
       {kategoriler.find(k=>k.id===form.kategori_id)?.isim === 'Yerli Eserler' && (
         <div style={{ marginBottom:'12px' }}>
           <div style={LB}>Eser Sahibi (Kayıtlı Kullanıcı)</div>
-          <AramaSecimTek liste={kayitliKullanicilar.map(k=>({id:k.id,isim:`@${k.kullanici_adi}${k.rol==='cizer'?' · Çizer':''}`}))} secili={form.eser_sahibi_id} onChange={v=>setForm(f=>({...f,eser_sahibi_id:v}))} placeholder="Kullanıcı seç" />
+          <AramaSecimTek liste={kayitliKullanıcılar.map(k=>({id:k.id,isim:`@${k.kullanici_adi}${k.rol==='cizer'?' · Çizer':''}`}))} secili={form.eser_sahibi_id} onChange={v=>setForm(f=>({...f,eser_sahibi_id:v}))} placeholder="Kullanıcı seç" />
         </div>
       )}
       <div style={{ marginBottom:'12px' }}><div style={LB}>Özet</div><textarea value={form.ozet} onChange={e=>setForm(f=>({...f,ozet:e.target.value}))} style={{...I,height:'80px',resize:'vertical'}} /></div>
-      <div style={{ ...CARD_INNER, padding:'16px',marginBottom:'16px' }}>
-        <div style={{ fontSize:'13px',fontWeight:600,marginBottom:'14px' }}>Seri Detay Hero Alanı</div>
+      </div>
+      <div>
+      <div className="manage-preview">
+        <div style={{ fontSize:'13px',fontWeight:600,marginBottom:'14px' }}>Seri Vitrini</div>
         <div style={{ display:'flex',gap:'16px',flexWrap:'wrap',marginBottom:'14px' }}>
           <div>
             <div style={LB}>Detay Arka Planı</div>
@@ -1080,7 +1052,7 @@ function SerilerSayfasi() {
           </div>
           <div style={{ flex:'1 1 280px', minWidth:'260px' }}>
             <div style={{ display:'grid',gridTemplateColumns:'1fr 1fr',gap:'12px',marginBottom:'12px' }}>
-              <div><div style={LB}>Görsel Boyutu</div><select value={form.detay_arka_plan_fit || 'cover'} onChange={e=>setForm(f=>({...f,detay_arka_plan_fit:e.target.value}))} style={S}><option value="cover">Cover</option><option value="contain">Contain</option></select></div>
+              <div><div style={LB}>Görsel Boyutu</div><select value={form.detay_arka_plan_fit || 'cover'} onChange={e=>setForm(f=>({...f,detay_arka_plan_fit:e.target.value}))} style={S}><option value="cover">Alanı Doldur</option><option value="contain">Görseli Sığdır</option></select></div>
               <div><div style={LB}>Görsel Hizası</div><select value={form.detay_arka_plan_pozisyon || 'center center'} onChange={e=>{
                 const value = e.target.value
                 const [xToken, yToken] = value.split(' ')
@@ -1092,9 +1064,6 @@ function SerilerSayfasi() {
                   detay_arka_plan_y: harita[yToken] ?? 50
                 }))
               }} style={S}><option value="left center">Sol</option><option value="center center">Orta</option><option value="right center">Sağ</option><option value="center top">Üst</option><option value="center bottom">Alt</option></select></div>
-            </div>
-            <div style={{ fontSize:'12px',color:'#888',lineHeight:1.6 }}>
-              Bu görsel seri detay sayfasının üst hero alanında kullanılır. Boş bırakılırsa kapak görseli arka plan olarak kullanılır.
             </div>
           </div>
         </div>
@@ -1120,7 +1089,7 @@ function SerilerSayfasi() {
                   {(kategoriler.find(k=>k.id===form.kategori_id)?.isim || form.kategori) && <span style={{ padding:'4px 10px',borderRadius:'999px',background:'rgba(255,255,255,0.12)',color:'#fff',fontSize:'10px',fontWeight:700,letterSpacing:'1px',textTransform:'uppercase' }}>{kategoriler.find(k=>k.id===form.kategori_id)?.isim || form.kategori}</span>}
                 </div>
                 <div style={{ fontFamily:"'Bebas Neue', sans-serif",fontSize:'42px',lineHeight:0.9,color:'#fff',marginBottom:'10px' }}>{(form.baslik || 'Seri Başlığı').toUpperCase()}</div>
-                <div style={{ color:'rgba(255,255,255,0.78)',fontSize:'13px',maxWidth:'54ch',lineHeight:1.6 }}>{form.ozet || 'Seri detay sayfasındaki büyük açılış alanı burada bu görselle önizlenir.'}</div>
+                <div style={{ color:'rgba(255,255,255,0.78)',fontSize:'13px',maxWidth:'54ch',lineHeight:1.6 }}>{form.ozet}</div>
               </div>
             </div>
           </div>
@@ -1148,106 +1117,41 @@ function SerilerSayfasi() {
         <button onClick={kaydet} disabled={yukleniyor} style={BP}>{yukleniyor?'Kaydediliyor...':'Kaydet'}</button>
         <button onClick={()=>{setMod('liste');setForm(bos);setDuzenleId(null);setKapakOnizleme(null);setDetayArkaOnizleme(null)}} style={BS}>İptal</button>
       </div>
-      </Surface>
-    </div>
+      </div>
+      </div>
+    </section>
   )
 
   return (
-    <div>
-      <SectionTitle
-        eyebrow="Icerik"
-        title="Seriler"
-        description="Yeni seri ekle, detay vitrini kur, one cikanlari yonet ve arsivi hizli filtrelerle duzenle."
-        action={
-          <div style={{ display:'flex',gap:'8px' }}>
-            <button onClick={()=>setGorunum(gorunum==='liste'?'grid':'liste')} style={BS}>{gorunum==='liste'?'Grid Gorunumu':'Liste Gorunumu'}</button>
-            <button onClick={()=>setMod('form')} style={BP}>Yeni Seri</button>
-          </div>
-        }
-      />
+    <div className="catalog-workspace">
+      <SectionTitle title="Seriler" action={<button type="button" onClick={() => setMod('form')} style={BP}>Yeni Seri</button>} />
       <Msg text={msg} />
-      <Surface style={{ padding:'18px', marginBottom:'18px' }}>
-      <div style={{ display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(180px, 1fr))',gap:'12px',marginBottom:'16px' }}>
-        <div style={{ ...CARD_INNER, padding:'16px' }}>
-          <div style={LB}>Toplam Seri</div>
-          <div style={{ fontFamily:"'Bebas Neue', sans-serif", fontSize:'42px', lineHeight:0.9 }}>{seriler.length}</div>
-        </div>
-        <div style={{ ...CARD_INNER, padding:'16px' }}>
-          <div style={LB}>Filtrelenmis Sonuc</div>
-          <div style={{ fontFamily:"'Bebas Neue', sans-serif", fontSize:'42px', lineHeight:0.9 }}>{filtreli.length}</div>
-        </div>
-        <div style={{ ...CARD_INNER, padding:'16px' }}>
-          <div style={LB}>One Cikan</div>
-          <div style={{ fontFamily:"'Bebas Neue', sans-serif", fontSize:'42px', lineHeight:0.9 }}>{seriler.filter(s => s.one_cikan).length}</div>
-        </div>
-      </div>
-      <div style={{ display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:'16px',gap:'12px',flexWrap:'wrap' }}>
-        <div>
-          <div style={{ fontSize:'16px',fontWeight:600,marginBottom:'4px' }}>Seri Arsivi</div>
-          <div style={{ fontSize:'12px',color:TEXT_SUBTLE }}>Kategori, durum ve öne çıkan filtresiyle arşivi daralt.</div>
-        </div>
-        <div style={{ display:'flex',gap:'8px',flexWrap:'wrap' }}>
-          <button onClick={()=>setGorunum(gorunum==='liste'?'grid':'liste')} style={BS}>{gorunum==='liste'?'⊞ Grid':'☰ Liste'}</button>
-          <button onClick={()=>{setKatFiltre('tumu');setDurumFiltre('tumu');setOneCikanFiltre('tumu');setAramaMetni('')}} style={BS}>Filtreleri Temizle</button>
-          <button onClick={()=>setMod('form')} style={BP}>+ Yeni Seri</button>
-        </div>
-      </div>
-      <div style={{ display:'flex',gap:'8px',marginBottom:'12px',flexWrap:'wrap' }}>
-        <button onClick={()=>setKatFiltre('tumu')} style={{...BS,background:katFiltre==='tumu'?ACCENT:PANEL_BG,color:katFiltre==='tumu'?'#111':'#fff',border:katFiltre==='tumu'?'none':PANEL_BORDER}}>Tümü ({seriler.length})</button>
-        {kategoriler.map(k=>{const sayi=seriler.filter(s=>s.kategori_id===k.id).length;return<button key={k.id} onClick={()=>setKatFiltre(k.id)} style={{...BS,background:katFiltre===k.id?ACCENT:PANEL_BG,color:katFiltre===k.id?'#111':'#fff',border:katFiltre===k.id?'none':PANEL_BORDER}}>{k.isim} ({sayi})</button>})}
-      </div>
-      <div style={{ display:'grid',gridTemplateColumns:'minmax(220px, 1.2fr) minmax(180px, 220px) minmax(180px, 220px)',gap:'12px',marginBottom:'16px' }}>
-        <input value={aramaMetni} onChange={e=>setAramaMetni(e.target.value)} placeholder="Seri ara..." style={{...I}} />
-        <select value={durumFiltre} onChange={e=>setDurumFiltre(e.target.value)} style={S}>
+      <div className="catalog-filters">
+        <input aria-label="Seri ara" placeholder="Seri ara…" value={aramaMetni} onChange={e => setAramaMetni(e.target.value)} style={I} />
+        <select aria-label="Kategori" value={katFiltre} onChange={e => setKatFiltre(e.target.value)} style={S}>
+          <option value="tumu">Tüm Kategoriler</option>
+          {kategoriler.map(k => <option key={k.id} value={k.id}>{k.isim}</option>)}
+        </select>
+        <select aria-label="Seri durumu" value={durumFiltre} onChange={e => setDurumFiltre(e.target.value)} style={S}>
           <option value="tumu">Tüm Durumlar</option>
-          <option value="Devam Eden">Devam Eden</option>
-          <option value="Tamamlandı">Tamamlandı</option>
-          <option value="Askıya Alındı">Askıya Alındı</option>
-          <option value="Tek Sayılık">Tek Sayılık</option>
+          {['Devam Eden','Tamamlandı','Askıya Alındı','Tek Sayılık'].map(durum => <option key={durum}>{durum}</option>)}
         </select>
-        <select value={oneCikanFiltre} onChange={e=>setOneCikanFiltre(e.target.value)} style={S}>
-          <option value="tumu">Tüm Vitrinler</option>
-          <option value="onecikan">Sadece Öne Çıkan</option>
-          <option value="normal">Öne Çıkmayanlar</option>
+        <select aria-label="Vitrin durumu" value={oneCikanFiltre} onChange={e => setOneCikanFiltre(e.target.value)} style={S}>
+          <option value="tumu">Tüm Seriler</option><option value="onecikan">Öne Çıkanlar</option><option value="normal">Öne Çıkmayanlar</option>
         </select>
       </div>
-      {gorunum==='grid' ? (
-        <div style={{ display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(160px, 1fr))',gap:'16px' }}>
-          {filtreli.map(s=>(
-            <div key={s.id} style={{ ...CARD_INNER, overflow:'hidden' }}>
-              <div style={{ width:'100%',paddingTop:'133%',position:'relative',background:'rgba(255,255,255,0.05)' }}>
-                {s.kapak_url&&<img src={s.kapak_url} style={{ position:'absolute',top:0,left:0,width:'100%',height:'100%',objectFit:'cover' }} />}
-                {s.one_cikan&&<span style={{ position:'absolute',top:'8px',right:'8px',background:'#f59e0b',color:'#fff',fontSize:'10px',padding:'2px 6px',borderRadius:'4px' }}>⭐</span>}
-              </div>
-              <div style={{ padding:'10px' }}>
-                <div style={{ fontSize:'13px',fontWeight:600,marginBottom:'4px',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap' }}>{s.baslik}</div>
-                <div style={{ fontSize:'11px',color:TEXT_SUBTLE,marginBottom:'8px' }}>{s.kategoriler?.isim}</div>
-                <div style={{ display:'flex',gap:'6px' }}>
-                  <button onClick={()=>duzenle(s)} style={{...BS,flex:1,textAlign:'center'}}>Düzenle</button>
-                  <button onClick={()=>sil(s.id)} style={BD}>Sil</button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div style={TABLE_WRAP}>
-          {filtreli.map((s,i)=>(
-            <div key={s.id} style={{ display:'flex',alignItems:'center',gap:'12px',padding:'12px 16px',borderBottom:i<filtreli.length-1?TABLE_ROW.borderBottom:'none', background:'transparent' }}>
-              {s.kapak_url?<img src={s.kapak_url} style={{ width:'40px',height:'53px',objectFit:'cover',borderRadius:'4px',flexShrink:0 }} />:<div style={{ width:'40px',height:'53px',background:'rgba(255,255,255,0.05)',borderRadius:'4px',flexShrink:0 }} />}
-              <div style={{ flex:1,minWidth:0 }}>
-                <div style={{ fontSize:'14px',fontWeight:500 }}>{s.baslik} {s.one_cikan&&<span style={{ fontSize:'11px',background:'rgba(245,158,11,0.18)',color:'#fbbf24',padding:'2px 7px',borderRadius:'999px',border:'1px solid rgba(245,158,11,0.28)' }}>One Cikan</span>}</div>
-                <div style={{ fontSize:'12px',color:TEXT_SUBTLE }}>{s.kategoriler?.isim} · {s.durum} · {s.goruntuleme_sayisi||0} ham açılış</div>
-              </div>
-              <button onClick={()=>toggleOneCikan(s.id,s.one_cikan)} style={{...BS,fontSize:'11px'}}>{s.one_cikan?'★ Kaldır':'☆ Öne Çıkar'}</button>
-              <button onClick={()=>duzenle(s)} style={BS}>Düzenle</button>
-              <button onClick={()=>sil(s.id)} style={BD}>Sil</button>
-            </div>
-          ))}
-          {filtreli.length===0&&<div style={{ padding:'40px',textAlign:'center',color:TEXT_SUBTLE }}>Seri bulunamadı</div>}
-        </div>
-      )}
-      </Surface>
+      <ul className="catalog-rows">
+        {filtreli.map(seri => <li key={seri.id}>
+          {seri.kapak_url ? <img src={seri.kapak_url} alt="" loading="lazy" /> : <span className="catalog-no-cover" />}
+          <div className="catalog-name"><strong>{seri.baslik}</strong><span>{[seri.kategoriler?.isim, seri.durum].filter(Boolean).join(' · ')}</span></div>
+          <div className="catalog-actions">
+            <button type="button" aria-pressed={Boolean(seri.one_cikan)} onClick={() => toggleOneCikan(seri.id,seri.one_cikan)} style={BS}>{seri.one_cikan ? 'Vitrinden Kaldır' : 'Öne Çıkar'}</button>
+            <button type="button" onClick={() => duzenle(seri)} style={BS}>Düzenle</button>
+            <button type="button" onClick={() => sil(seri.id)} style={BD}>Sil</button>
+          </div>
+        </li>)}
+      </ul>
+      {filtreli.length === 0 && <p role="status">Seri bulunamadı.</p>}
     </div>
   )
 }
@@ -1266,7 +1170,6 @@ function BolumlerSayfasi() {
   const [ekip, setEkip] = useState([])
   const [bolumSayfaMap, setBolumSayfaMap] = useState({})
   const [mod, setMod] = useState('liste')
-  const [gorunum, setGorunum] = useState('liste')
   const [duzenleId, setDuzenleId] = useState(null)
   const [msg, setMsg] = useState('')
   const [yukleniyor, setYukleniyor] = useState(false)
@@ -1340,7 +1243,7 @@ function BolumlerSayfasi() {
         if (duzenleId) throw new Error('Deneme ortaminda mevcut bolumler degistirilemez.')
         if (!form.sayfa_gorselleri.length) throw new Error('Test icin en az bir sayfa gorseli yukle.')
         const { data: { session } } = await supabase.auth.getSession()
-        if (!session?.access_token) throw new Error('Oturum bulunamadi.')
+        if (!session?.access_token) throw new Error('Oturum bulunamadı.')
         if (!previewRequestId.current) previewRequestId.current = crypto.randomUUID()
         const response = await fetch('/api/preview/chapters', {
           method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
@@ -1351,7 +1254,7 @@ function BolumlerSayfasi() {
         previewRequestId.current = null
         setMsg('Test bolumu ve sayfalari taslak olarak kaydedildi. Yayina alinmadi; bildirim gonderilmedi.')
         setForm(bos); setDuzenleId(null); setKapakOnizleme(null); setMod('liste'); fetchHepsi()
-      } catch (error) { setMsg(`Kayit tamamlanamadi: ${error.message}`) }
+      } catch (error) { setMsg(`Kayıt tamamlanamadı: ${error.message}`) }
       finally { setYukleniyor(false) }
       return
     }
@@ -1402,7 +1305,7 @@ function BolumlerSayfasi() {
     setMsg(duzenleId?'✅ Güncellendi!':'✅ Bölüm eklendi!')
     setForm(bos); setDuzenleId(null); setKapakOnizleme(null); setMod('liste'); fetchHepsi(); setYukleniyor(false)
     } catch (error) {
-      setMsg(`❌ Kayit tamamlanamadi: ${error.message}. Formu yeniden kaydedebilirsin.`)
+      setMsg(`❌ Kayıt tamamlanamadı: ${error.message}. Formu yeniden kaydedebilirsin.`)
     } finally { setYukleniyor(false) }
   }
 
@@ -1417,19 +1320,14 @@ function BolumlerSayfasi() {
     .filter(b => !aramaMetni || b.baslik.toLowerCase().includes(aramaMetni.toLowerCase()) || b.seriler?.baslik.toLowerCase().includes(aramaMetni.toLowerCase()))
 
   if (mod==='form') return (
-    <div style={{ maxWidth:'680px' }}>
+    <section>
       <SectionTitle
-        eyebrow="Icerik"
-        title={duzenleId?'Bolum Duzenle':'Yeni Bolum'}
-        description="Kapak, okuyucu sayfalari, bagli ekip ve indirme/okuma akisini tek yerden guncelle."
-        action={<button onClick={()=>{setMod('liste');setForm(bos);setDuzenleId(null)}} style={BS}>Listeye Don</button>}
+        title={duzenleId?'Bölümü Düzenle':'Yeni Bölüm'}
+        action={<button onClick={()=>{setMod('liste');setForm(bos);setDuzenleId(null)}} style={BS}>Listeye Dön</button>}
       />
-      <div style={{ display:'flex',alignItems:'center',gap:'12px',marginBottom:'24px' }}>
-        <button onClick={()=>{setMod('liste');setForm(bos);setDuzenleId(null)}} style={BS}>← Geri</button>
-        <div style={{ fontSize:'16px',fontWeight:600 }}>{duzenleId?'Bölüm Düzenle':'Yeni Bölüm'}</div>
-      </div>
       <Msg text={msg} />
-      <Surface style={{ padding:'24px' }}>
+      <div className="manage-form">
+      <div>
       <div style={{ display:'flex',gap:'20px',marginBottom:'16px' }}>
         <ResimYukle onizleme={kapakOnizleme} onChange={(url,prev)=>{setForm(f=>({...f,kapak_url:url}));setKapakOnizleme(prev)}} />
         <div style={{ flex:1 }}>
@@ -1440,19 +1338,21 @@ function BolumlerSayfasi() {
           </div>
         </div>
       </div>
-      <div style={{ marginBottom:'12px' }}><div style={LB}>Drive Linki</div><input value={form.drive_link} onChange={e=>setForm(f=>({...f,drive_link:e.target.value}))} style={I} placeholder="https://drive.google.com/..." /></div>
+      <div style={{ marginBottom:'12px' }}><div style={LB}>Drive Bağlantısı</div><input value={form.drive_link} onChange={e=>setForm(f=>({...f,drive_link:e.target.value}))} style={I} placeholder="https://drive.google.com/..." /></div>
       <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'12px', marginBottom:'12px' }}>
         <div>
-          <div style={LB}>PDF İndirme Linki</div>
+          <div style={LB}>PDF İndirme Bağlantısı</div>
           <input value={form.pdf_indirme_link || form.indirme_link || ''} onChange={e=>setForm(f=>({...f,pdf_indirme_link:e.target.value,indirme_link:e.target.value}))} style={I} placeholder="https://..." />
         </div>
         <div>
-          <div style={LB}>CBR İndirme Linki</div>
+          <div style={LB}>CBR İndirme Bağlantısı</div>
           <input value={form.cbr_indirme_link || ''} onChange={e=>setForm(f=>({...f,cbr_indirme_link:e.target.value}))} style={I} placeholder="https://..." />
         </div>
       </div>
-      <div style={{ ...CARD_INNER, padding:'16px', marginBottom:'16px' }}>
-        <div style={{ fontSize:'13px', fontWeight:600, marginBottom:'14px' }}>Okuyucu Sayfalari</div>
+      </div>
+      <div>
+      <div className="manage-pages">
+        <div style={{ fontSize:'13px', fontWeight:600, marginBottom:'14px' }}>Okuyucu Sayfaları</div>
         <CokluResimYukle gorseller={form.sayfa_gorselleri || []} onChange={(liste) => setForm(f => ({ ...f, sayfa_gorselleri: liste }))} />
       </div>
       <div style={{ ...CARD_INNER,padding:'16px',marginBottom:'16px' }}>
@@ -1471,96 +1371,37 @@ function BolumlerSayfasi() {
         <button onClick={kaydet} disabled={yukleniyor} style={BP}>{yukleniyor?'Kaydediliyor...':'Kaydet'}</button>
         <button onClick={()=>{setMod('liste');setForm(bos);setDuzenleId(null)}} style={BS}>İptal</button>
       </div>
-      </Surface>
-    </div>
+      </div>
+      </div>
+    </section>
   )
 
   return (
-    <div>
-      <SectionTitle
-        eyebrow="Icerik"
-        title="Bolumler"
-        description="Okuyucu deneyiminin kalbi burada. Seri bazli filtrele, sayfa sayilarini kontrol et ve bolum akisini hizla yonet."
-        action={
-          <div style={{ display:'flex',gap:'8px' }}>
-            <button onClick={()=>setGorunum(gorunum==='liste'?'grid':'liste')} style={BS}>{gorunum==='liste'?'Grid Gorunumu':'Liste Gorunumu'}</button>
-            <button onClick={()=>setMod('form')} style={BP}>Yeni Bolum</button>
-          </div>
-        }
-      />
-      <Surface style={{ padding:'18px', marginBottom:'18px' }}>
-      <div style={{ display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(180px, 1fr))',gap:'12px',marginBottom:'16px' }}>
-        <div style={{ ...CARD_INNER, padding:'16px' }}>
-          <div style={LB}>Toplam Bolum</div>
-          <div style={{ fontFamily:"'Bebas Neue', sans-serif", fontSize:'42px', lineHeight:0.9 }}>{bolumler.length}</div>
-        </div>
-        <div style={{ ...CARD_INNER, padding:'16px' }}>
-          <div style={LB}>Filtrelenmis Sonuc</div>
-          <div style={{ fontFamily:"'Bebas Neue', sans-serif", fontSize:'42px', lineHeight:0.9 }}>{filtreli.length}</div>
-        </div>
-        <div style={{ ...CARD_INNER, padding:'16px' }}>
-          <div style={LB}>Toplam Sayfa</div>
-          <div style={{ fontFamily:"'Bebas Neue', sans-serif", fontSize:'42px', lineHeight:0.9 }}>{Object.values(bolumSayfaMap).reduce((sum, pages) => sum + (pages?.length || 0), 0)}</div>
-        </div>
-      </div>
-      <div style={{ display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:'16px',gap:'12px',flexWrap:'wrap' }}>
-        <div>
-          <div style={{ fontSize:'16px',fontWeight:600,marginBottom:'4px' }}>Bolum Arsivi</div>
-          <div style={{ fontSize:'12px',color:TEXT_SUBTLE }}>Seri bazlı filtrele, sayfasız bölümleri bul ve okuma akışını temiz tut.</div>
-        </div>
-        <div style={{ display:'flex',gap:'8px',flexWrap:'wrap' }}>
-          <button onClick={()=>setGorunum(gorunum==='liste'?'grid':'liste')} style={BS}>{gorunum==='liste'?'⊞ Grid':'☰ Liste'}</button>
-          <button onClick={()=>{setSeriFiltre('tumu');setSayfaFiltre('tumu');setAramaMetni('')}} style={BS}>Filtreleri Temizle</button>
-          <button onClick={()=>setMod('form')} style={BP}>+ Yeni Bölüm</button>
-        </div>
-      </div>
-      <div style={{ display:'grid',gridTemplateColumns:'minmax(240px, 1.2fr) minmax(220px, 1fr) minmax(180px, 220px)',gap:'12px',marginBottom:'16px' }}>
-        <input value={aramaMetni} onChange={e=>setAramaMetni(e.target.value)} placeholder="Bölüm veya seri ara..." style={I} />
-        <AramaSecimTek liste={[{ id:'tumu', isim:'Tum Seriler' }, ...seriler.map(s=>({id:s.id,isim:s.baslik}))]} secili={seriFiltre} onChange={setSeriFiltre} placeholder="Seri filtrele" />
-        <select value={sayfaFiltre} onChange={e=>setSayfaFiltre(e.target.value)} style={S}>
-          <option value="tumu">Tüm Bölümler</option>
-          <option value="sayfali">Sayfası Olanlar</option>
-          <option value="sayfasiz">Sayfasızlar</option>
+    <section className="catalog-workspace">
+      <SectionTitle title="Bölümler" action={<button type="button" onClick={() => setMod('form')} style={BP}>Yeni Bölüm</button>} />
+      <Msg text={msg} />
+      <div className="catalog-filters">
+        <input aria-label="Bölüm veya seri ara" value={aramaMetni} onChange={event => setAramaMetni(event.target.value)} placeholder="Bölüm veya seri ara…" style={I} />
+        <AramaSecimTek liste={[{ id:'tumu', isim:'Tüm Seriler' }, ...seriler.map(seri => ({id:seri.id,isim:seri.baslik}))]} secili={seriFiltre} onChange={setSeriFiltre} placeholder="Seri seç" />
+        <select aria-label="Sayfa durumu" value={sayfaFiltre} onChange={event => setSayfaFiltre(event.target.value)} style={S}>
+          <option value="tumu">Tüm Bölümler</option><option value="sayfali">Sayfası Olanlar</option><option value="sayfasiz">Sayfasızlar</option>
         </select>
       </div>
-      {gorunum==='grid' ? (
-        <div style={{ display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(160px, 1fr))',gap:'16px' }}>
-          {filtreli.map(b=>(
-            <div key={b.id} style={{ ...CARD_INNER, overflow:'hidden' }}>
-              <div style={{ width:'100%',paddingTop:'133%',position:'relative',background:'rgba(255,255,255,0.05)' }}>
-                {b.kapak_url&&<img src={b.kapak_url} style={{ position:'absolute',top:0,left:0,width:'100%',height:'100%',objectFit:'cover' }} />}
-              </div>
-              <div style={{ padding:'10px' }}>
-                <div style={{ fontSize:'11px',color:TEXT_SUBTLE,marginBottom:'2px' }}>{b.seriler?.baslik}</div>
-                <div style={{ fontSize:'13px',fontWeight:600 }}>#{b.sayi} {b.baslik}</div>
-                <div style={{ fontSize:'11px',color:TEXT_SUBTLE,marginTop:'4px' }}>{bolumSayfaMap[String(b.id)]?.length || 0} sayfa</div>
-                <div style={{ display:'flex',gap:'6px',marginTop:'8px' }}>
-                  <button onClick={()=>{setForm({...bos,...b,yayin_tarihi:tarihInputDegeri(b.yayin_tarihi),sayfa_gorselleri:bolumSayfaMap[String(b.id)] || []});setKapakOnizleme(b.kapak_url);setDuzenleId(b.id);setMod('form')}} style={{...BS,flex:1}}>Düzenle</button>
-                  <button onClick={()=>sil(b.id)} style={BD}>Sil</button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div style={TABLE_WRAP}>
-          {filtreli.map((b,i)=>(
-            <div key={b.id} style={{ display:'flex',alignItems:'center',gap:'12px',padding:'12px 16px',borderBottom:i<filtreli.length-1?TABLE_ROW.borderBottom:'none' }}>
-              {b.kapak_url?<img src={b.kapak_url} style={{ width:'40px',height:'53px',objectFit:'cover',borderRadius:'4px',flexShrink:0 }} />:<div style={{ width:'40px',height:'53px',background:'rgba(255,255,255,0.05)',borderRadius:'4px',flexShrink:0 }} />}
-              <div style={{ flex:1 }}>
-                <div style={{ fontSize:'12px',color:TEXT_SUBTLE }}>{b.seriler?.baslik}</div>
-                <div style={{ fontSize:'14px',fontWeight:500 }}>#{b.sayi} {b.baslik}</div>
-                <div style={{ fontSize:'12px',color:TEXT_SUBTLE }}>{b.goruntuleme_sayisi||0} ham açılış · {bolumSayfaMap[String(b.id)]?.length || 0} sayfa</div>
-              </div>
-              <button onClick={()=>{setForm({...bos,...b,yayin_tarihi:tarihInputDegeri(b.yayin_tarihi),sayfa_gorselleri:bolumSayfaMap[String(b.id)] || []});setKapakOnizleme(b.kapak_url);setDuzenleId(b.id);setMod('form')}} style={BS}>Düzenle</button>
-              <button onClick={()=>sil(b.id)} style={BD}>Sil</button>
-            </div>
-          ))}
-          {filtreli.length===0&&<div style={{ padding:'40px',textAlign:'center',color:TEXT_SUBTLE }}>Bölüm bulunamadı</div>}
-        </div>
-      )}
-      </Surface>
-    </div>
+      <ul className="catalog-rows">
+        {filtreli.map(bolum => <li key={bolum.id}>
+          {bolum.kapak_url ? <img src={bolum.kapak_url} alt="" loading="lazy" /> : <span className="catalog-no-cover" />}
+          <div className="catalog-name"><strong>#{bolum.sayi} {bolum.baslik}</strong><span>{[bolum.seriler?.baslik, (bolumSayfaMap[String(bolum.id)]?.length || 0) + ' sayfa'].filter(Boolean).join(' · ')}</span></div>
+          <div className="catalog-actions">
+            <button type="button" style={BS} onClick={() => {
+              setForm({...bos,...bolum,yayin_tarihi:tarihInputDegeri(bolum.yayin_tarihi),sayfa_gorselleri:bolumSayfaMap[String(bolum.id)] || []})
+              setKapakOnizleme(bolum.kapak_url); setDuzenleId(bolum.id); setMod('form')
+            }}>Düzenle</button>
+            <button type="button" style={BD} onClick={() => sil(bolum.id)}>Sil</button>
+          </div>
+        </li>)}
+      </ul>
+      {filtreli.length === 0 && <p role="status">Bölüm bulunamadı.</p>}
+    </section>
   )
 }
 
@@ -1600,7 +1441,7 @@ function YazarCizerSayfasi() {
 
   if (mod==='form') return (
     <div style={{ maxWidth:'560px' }}>
-      <SectionTitle eyebrow="Icerik" title={duzenleId?'Kayit Duzenle':`Yeni ${tip==='yazar'?'Yazar':'Cizer'}`} description="Yazar ve cizer arsivini biyografi, fotograf ve gorunurluk acisindan ayni dilde yonet." action={<button onClick={()=>{setMod('liste');setForm(bos);setDuzenleId(null)}} style={BS}>Listeye Don</button>} />
+      <SectionTitle title={duzenleId?'Kaydı Düzenle':`Yeni ${tip==='yazar'?'Yazar':'Çizer'}`} action={<button onClick={()=>{setMod('liste');setForm(bos);setDuzenleId(null)}} style={BS}>Listeye Dön</button>} />
       <Msg text={msg} />
       <Surface style={{ padding:'24px' }}>
       <div style={{ display:'flex',gap:'20px',marginBottom:'16px',alignItems:'flex-start' }}>
@@ -1618,7 +1459,7 @@ function YazarCizerSayfasi() {
   const liste = tab==='yazarlar'?yazarlar:cizerler
   return (
     <div>
-      <SectionTitle eyebrow="Icerik" title="Yazarlar & Cizerler" description="Kunyeyi ve seri baglantilarini besleyen yaratıcı kadroyu tek akista yonet." action={<button onClick={()=>{setTip(tab==='yazarlar'?'yazar':'cizer');setMod('form')}} style={BP}>Yeni Ekle</button>} />
+      <SectionTitle title="Yazarlar ve Çizerler" action={<button onClick={()=>{setTip(tab==='yazarlar'?'yazar':'cizer');setMod('form')}} style={BP}>Yeni Ekle</button>} />
       <Surface style={{ padding:'18px' }}>
       <div style={{ display:'flex',gap:'8px',marginBottom:'16px' }}>
         {[['yazarlar','Yazarlar'],['cizerler','Çizerler']].map(([key,label])=><button key={key} onClick={()=>setTab(key)} style={{...BS,background:tab===key?ACCENT:PANEL_BG,color:tab===key?'#111':'#fff',border:tab===key?'none':PANEL_BORDER}}>{label}</button>)}
@@ -1666,7 +1507,7 @@ function KategoriSayfasi() {
 
   if (mod==='form') return (
     <div style={{ maxWidth:'560px' }}>
-      <SectionTitle eyebrow="Icerik" title={duzenleId?'Kategori Duzenle':'Yeni Kategori'} description="Listeleme, filtreleme ve seri kurulumunda kullanilan ana kategori yapisini burada duzenle." action={<button onClick={()=>{setMod('liste');setForm(bos);setDuzenleId(null)}} style={BS}>Listeye Don</button>} />
+      <SectionTitle title={duzenleId?'Kategoriyi Düzenle':'Yeni Kategori'} action={<button onClick={()=>{setMod('liste');setForm(bos);setDuzenleId(null)}} style={BS}>Listeye Dön</button>} />
       <Msg text={msg} />
       <Surface style={{ padding:'24px' }}>
       <div style={{ display:'flex',gap:'20px',marginBottom:'16px',alignItems:'flex-start' }}>
@@ -1683,7 +1524,7 @@ function KategoriSayfasi() {
 
   return (
     <div>
-      <SectionTitle eyebrow="Icerik" title="Kategoriler" description="Marvel, DC, Manga gibi ana icerik omurgasini tutarli bir yapiyla yonet." action={<button onClick={()=>setMod('form')} style={BP}>Yeni Kategori</button>} />
+      <SectionTitle title="Kategoriler" action={<button onClick={()=>setMod('form')} style={BP}>Yeni Kategori</button>} />
       <Surface style={{ padding:'18px' }}>
       <div style={TABLE_WRAP}>
         {kategoriler.map((k,i)=>(
@@ -1728,7 +1569,7 @@ function TurlerSayfasi() {
 
   if (mod==='form') return (
     <div style={{ maxWidth:'560px' }}>
-      <SectionTitle eyebrow="Icerik" title={duzenleId?'Tur Duzenle':'Yeni Tur'} description="Gerilim, fantastik, aksiyon gibi ikincil etiketleri duzenli ve aranabilir tut." action={<button onClick={()=>{setMod('liste');setForm(bos);setDuzenleId(null)}} style={BS}>Listeye Don</button>} />
+      <SectionTitle title={duzenleId?'Türü Düzenle':'Yeni Tür'} action={<button onClick={()=>{setMod('liste');setForm(bos);setDuzenleId(null)}} style={BS}>Listeye Dön</button>} />
       <Msg text={msg} />
       <Surface style={{ padding:'24px' }}>
       <div style={{ display:'flex',gap:'20px',marginBottom:'16px',alignItems:'flex-start' }}>
@@ -1745,7 +1586,7 @@ function TurlerSayfasi() {
 
   return (
     <div>
-      <SectionTitle eyebrow="Icerik" title="Turler" description="Seri kesfetme ve filtreleme deneyimini besleyen alt tur etiketlerini yonet." action={<button onClick={()=>setMod('form')} style={BP}>Yeni Tur</button>} />
+      <SectionTitle title="Türler" action={<button onClick={()=>setMod('form')} style={BP}>Yeni Tür</button>} />
       <Surface style={{ padding:'18px' }}>
       <div style={TABLE_WRAP}>
         {turler.map((t,i)=>(
@@ -1878,7 +1719,7 @@ function AnaSayfaSayfasi() {
 
   return (
     <div style={{ maxWidth:'700px' }}>
-      <SectionTitle eyebrow="Vitrin" title="Ana Sayfa & SEO" description="Site kimligini, arama gorunurlugunu ve ana sayfa vitrin akisini tek yerden yonet." />
+      <SectionTitle title="Ana Sayfa & SEO" />
       <Msg text={msg} />
       <Surface style={{ padding:'24px',marginBottom:'16px' }}>
         <div style={{ fontSize:'14px',fontWeight:600,marginBottom:'16px' }}>Site Kimliği</div>

@@ -45,7 +45,7 @@ export function KonseySayfasi() {
 
   if (mod==='form') return (
     <div style={{ maxWidth:'560px' }}>
-      <SectionTitle eyebrow="Topluluk" title={duzenleId?'Uye Duzenle':'Yeni Uye'} description="Konsey ekibindeki gorunur kisileri, unvanlarini ve avatarlarini tek noktadan yonet." action={<button onClick={()=>{setMod('liste');setForm(bos);setDuzenleId(null)}} style={BS}>Listeye Don</button>} />
+      <SectionTitle title={duzenleId?'Üyeyi Düzenle':'Yeni Üye'} action={<button onClick={()=>{setMod('liste');setForm(bos);setDuzenleId(null)}} style={BS}>Listeye Dön</button>} />
       <Msg text={msg} />
       <Surface style={{ padding:'24px' }}>
         <div style={{ display:'flex',gap:'20px',marginBottom:'16px',alignItems:'flex-start' }}>
@@ -63,7 +63,7 @@ export function KonseySayfasi() {
 
   return (
     <div>
-      <SectionTitle eyebrow="Topluluk" title="Konsey Ekibi" description="Ekipte yer alan editoryal ve operasyonel rolleri guncel, tutarli ve vitrinde hazir tut." action={<button onClick={()=>setMod('form')} style={BP}>Yeni Uye</button>} />
+      <SectionTitle title="Konsey Ekibi" action={<button onClick={()=>setMod('form')} style={BP}>Yeni Üye</button>} />
       <Surface style={{ padding:'18px' }}>
         <div style={TABLE_WRAP}>
           {ekip.map((u,i)=>(
@@ -109,17 +109,15 @@ export function KullanicilarSayfasi() {
     .filter(k => rolFiltre === 'tumu' || k.rol === rolFiltre)
     .filter(k => durumFiltre === 'tumu' || (durumFiltre === 'banli' ? k.askiya_alindi : !k.askiya_alindi))
 
-  const banliSayi = kullanicilar.filter(k => k.askiya_alindi).length
-  const adminSayi = kullanicilar.filter(k => canAccessPanel(k.rol)).length
 
   return (
     <div>
-      <SectionTitle eyebrow="Topluluk" title="Kullanicilar" description="Rolleri, hesap durumlarini ve topluluk akisina etki eden temel yetkileri yonet." />
+      <SectionTitle title="Kullanıcılar" />
       <Msg text={msg} />
       <Surface style={{ padding:'18px' }}>
         <div style={{ display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(180px, 1fr))',gap:'12px',marginBottom:'16px' }}>
           <div style={{ ...CARD_INNER, padding:'16px' }}>
-            <div style={LB}>Toplam Kullanici</div>
+            <div style={LB}>Toplam Kullanıcı</div>
             <div style={{ fontFamily:"'Bebas Neue', sans-serif", fontSize:'42px', lineHeight:0.9 }}>{kullanicilar.length}</div>
           </div>
           <div style={{ ...CARD_INNER, padding:'16px' }}>
@@ -134,11 +132,11 @@ export function KullanicilarSayfasi() {
         <div style={{ display:'grid',gridTemplateColumns:'minmax(220px, 1.2fr) minmax(180px, 220px) minmax(180px, 220px)',gap:'12px',marginBottom:'16px' }}>
           <input value={aramaMetni} onChange={e=>setAramaMetni(e.target.value)} placeholder="Kullanıcı ara..." style={I} />
           <select value={rolFiltre} onChange={e=>setRolFiltre(e.target.value)} style={S}>
-            <option value="tumu">Tum Roller</option>
+            <option value="tumu">Tüm Roller</option>
             {ROLES.map(role => <option key={role.value} value={role.value}>{role.label}</option>)}
           </select>
           <select value={durumFiltre} onChange={e=>setDurumFiltre(e.target.value)} style={S}>
-            <option value="tumu">Tum Durumlar</option>
+            <option value="tumu">Tüm Durumlar</option>
             <option value="aktif">Aktifler</option>
             <option value="banli">Banlılar</option>
           </select>
@@ -190,26 +188,12 @@ export function YorumlarSayfasi() {
 
   return (
     <div>
-      <SectionTitle eyebrow="Topluluk" title="Yorumlar" description="Seriler altindaki topluluk akisina mudahale et, sorunlu yorumlari hizli sekilde temizle." action={secili.length>0&&<button onClick={topluSil} style={BD}>🗑️ {secili.length} Yorumu Sil</button>} />
+      <SectionTitle title="Yorumlar" action={secili.length>0&&<button onClick={topluSil} style={BD}>🗑️ {secili.length} Yorumu Sil</button>} />
       <Msg text={msg} />
       <Surface style={{ padding:'18px' }}>
-        <div style={{ display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(180px, 1fr))',gap:'12px',marginBottom:'16px' }}>
-          <div style={{ ...CARD_INNER, padding:'16px' }}>
-            <div style={LB}>Toplam Yorum</div>
-            <div style={{ fontFamily:"'Bebas Neue', sans-serif", fontSize:'42px', lineHeight:0.9 }}>{yorumlar.length}</div>
-          </div>
-          <div style={{ ...CARD_INNER, padding:'16px' }}>
-            <div style={LB}>Secili Yorum</div>
-            <div style={{ fontFamily:"'Bebas Neue', sans-serif", fontSize:'42px', lineHeight:0.9 }}>{secili.length}</div>
-          </div>
-          <div style={{ ...CARD_INNER, padding:'16px' }}>
-            <div style={LB}>Seri Cesidi</div>
-            <div style={{ fontFamily:"'Bebas Neue', sans-serif", fontSize:'42px', lineHeight:0.9 }}>{seriSecenekleri.length}</div>
-          </div>
-        </div>
         <div style={{ display:'grid',gridTemplateColumns:'minmax(220px, 1.2fr) minmax(220px, 1fr)',gap:'12px',marginBottom:'16px' }}>
           <input value={aramaMetni} onChange={e=>setAramaMetni(e.target.value)} placeholder="Yorum veya kullanıcı ara..." style={I} />
-          <AramaSecimTek liste={[{ id:'tumu', isim:'Tum Seriler' }, ...seriSecenekleri]} secili={seriFiltre} onChange={setSeriFiltre} placeholder="Seriye göre filtrele" />
+          <AramaSecimTek liste={[{ id:'tumu', isim:'Tüm Seriler' }, ...seriSecenekleri]} secili={seriFiltre} onChange={setSeriFiltre} placeholder="Seriye göre filtrele" />
         </div>
         <div style={TABLE_WRAP}>
           {filtreli.map((y,i)=>(
@@ -287,14 +271,14 @@ export function PlanetSayfasi() {
   if (mod === 'form') {
     return (
       <div style={{ maxWidth:'860px' }}>
-        <SectionTitle eyebrow="Topluluk" title={duzenleId ? 'Planet Yazisini Duzenle' : 'Yeni Planet Yazisi'} description="Konsey Planet manşetlerini, duyurularini ve editoryal notlarini tek yerden yonet." action={<button onClick={() => { setMod('liste'); setForm(bos); setDuzenleId(null); setKapakOnizleme(null); setMsg('') }} style={BS}>Listeye Don</button>} />
+        <SectionTitle title={duzenleId ? 'Planet Yazısını Düzenle' : 'Yeni Planet Yazısı'} action={<button onClick={() => { setMod('liste'); setForm(bos); setDuzenleId(null); setKapakOnizleme(null); setMsg('') }} style={BS}>Listeye Dön</button>} />
         <Msg text={msg} />
         <Surface style={{ padding:'24px' }}>
           <div style={{ display:'grid', gridTemplateColumns:'140px minmax(0, 1fr)', gap:'18px', marginBottom:'14px', alignItems:'start' }}>
             <ResimYukle onizleme={kapakOnizleme} onChange={(url,prev)=>{ setForm(f=>({...f, kapak_url:url })); setKapakOnizleme(prev) }} bucket="kapaklar" width="140px" height="190px" />
             <div style={{ display:'grid', gap:'12px' }}>
               <div>
-                <div style={LB}>Baslik</div>
+                <div style={LB}>Başlık</div>
                 <input value={form.baslik} onChange={e=>setForm(f=>({ ...f, baslik:e.target.value, slug: f.slug || slugOlustur(e.target.value) }))} style={I} placeholder="Konsey Planet manşeti" />
               </div>
               <div>
@@ -331,7 +315,7 @@ export function PlanetSayfasi() {
           </div>
 
           <div style={{ marginBottom:'18px' }}>
-            <div style={LB}>Icerik</div>
+            <div style={LB}>İçerik</div>
             <textarea value={form.icerik} onChange={e=>setForm(f=>({ ...f, icerik:e.target.value }))} style={{ ...I, minHeight:'240px', resize:'vertical' }} placeholder="Planet yazısının tam içeriği..." />
           </div>
 
@@ -346,7 +330,7 @@ export function PlanetSayfasi() {
 
   return (
     <div>
-      <SectionTitle eyebrow="Topluluk" title="Konsey Planet" description="Sadece yönetici ekibinin girdiği resmi manşet, duyuru ve editöryal yayın akışını yönet." action={<button onClick={()=>setMod('form')} style={BP}>Yeni Planet Yazisi</button>} />
+      <SectionTitle title="Konsey Planet" action={<button onClick={()=>setMod('form')} style={BP}>Yeni Planet Yazısı</button>} />
       <Msg text={msg} />
       <div style={{ display:'grid', gap:'12px' }}>
         {yazilar.map((item) => (
@@ -366,7 +350,7 @@ export function PlanetSayfasi() {
                 </div>
               </div>
               <div style={{ display:'flex', gap:'8px', alignItems:'flex-start', flexWrap:'wrap' }}>
-                <button onClick={() => { setForm({ ...bos, ...item }); setKapakOnizleme(item.kapak_url || null); setDuzenleId(item.id); setMod('form') }} style={BS}>Duzenle</button>
+                <button onClick={() => { setForm({ ...bos, ...item }); setKapakOnizleme(item.kapak_url || null); setDuzenleId(item.id); setMod('form') }} style={BS}>Düzenle</button>
                 <button onClick={() => sil(item.id)} style={BD}>Sil</button>
               </div>
             </div>
@@ -435,7 +419,7 @@ export function ForumModerasyonSayfasi() {
 
   return (
     <div>
-      <SectionTitle eyebrow="Topluluk" title="Forum Moderasyonu" description="Bildirimleri incele, forum konularini yonet ve tum yonetim islemlerini kayit altinda tut." />
+      <SectionTitle title="Forum Moderasyonu" />
       <Msg text={msg} />
       <div style={{ display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:'12px',marginBottom:'16px' }}>
         {[['Açık Bildirim',veri.reports.filter(r=>r.durum==='acik').length],['İncelenen',veri.reports.filter(r=>r.durum==='inceleniyor').length],['Aktif Konu',veri.topics.filter(t=>t.aktif).length],['Gizli Konu',veri.topics.filter(t=>!t.aktif).length]].map(([label,value])=><div key={label} style={{...CARD_INNER,padding:'16px'}}><div style={LB}>{label}</div><div style={{fontFamily:"'Bebas Neue', sans-serif",fontSize:'42px',lineHeight:.95}}>{value}</div></div>)}

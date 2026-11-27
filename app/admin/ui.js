@@ -12,15 +12,15 @@ export const TEXT_SOFT = 'rgba(255,255,255,0.72)'
 export const ACCENT = '#f4efe7'
 export const PURPLE = '#8b5cf6'
 
-export const LB = { fontSize: '11px', fontWeight: 700, letterSpacing: '0.9px', textTransform: 'uppercase', color: TEXT_SUBTLE, marginBottom: '8px' }
-export const I = { width: '100%', padding: '11px 13px', background: PANEL_BG, border: PANEL_BORDER, borderRadius: '12px', fontSize: '13px', color: '#fff', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }
-export const S = { width: '100%', padding: '11px 13px', background: PANEL_BG, border: PANEL_BORDER, borderRadius: '12px', fontSize: '13px', color: '#fff', fontFamily: 'inherit', boxSizing: 'border-box' }
-export const BP = { padding: '11px 18px', background: ACCENT, color: '#111', border: 'none', borderRadius: '999px', fontSize: '12px', fontWeight: 800, letterSpacing: '0.5px', cursor: 'pointer', fontFamily: 'inherit', textTransform: 'uppercase' }
-export const BS = { padding: '8px 12px', background: PANEL_BG, border: PANEL_BORDER, borderRadius: '999px', fontSize: '12px', cursor: 'pointer', fontFamily: 'inherit', color: '#fff' }
-export const BD = { padding: '8px 12px', background: 'rgba(220, 38, 38, 0.12)', border: '1px solid rgba(220, 38, 38, 0.32)', borderRadius: '999px', color: '#fca5a5', fontSize: '12px', cursor: 'pointer', fontFamily: 'inherit' }
-export const CARD = { background: PANEL_BG, border: PANEL_BORDER, borderRadius: '24px', boxShadow: '0 24px 80px rgba(0,0,0,0.28)' }
-export const CARD_INNER = { background: PANEL_BG_STRONG, border: PANEL_BORDER, borderRadius: '18px' }
-export const TABLE_WRAP = { background: PANEL_BG, border: PANEL_BORDER, borderRadius: '20px', overflow: 'hidden' }
+export const LB = { fontSize: '14px', fontWeight: 700, color: TEXT_SUBTLE, marginBottom: '8px' }
+export const I = { width: '100%', padding: '11px 13px', background: PANEL_BG, border: PANEL_BORDER, borderRadius: '6px', fontSize: '14px', color: '#fff', fontFamily: 'inherit', boxSizing: 'border-box' }
+export const S = { width: '100%', padding: '11px 13px', background: PANEL_BG, border: PANEL_BORDER, borderRadius: '6px', fontSize: '14px', color: '#fff', fontFamily: 'inherit', boxSizing: 'border-box' }
+export const BP = { padding: '11px 18px', background: ACCENT, color: '#111', border: 'none', borderRadius: '6px', fontSize: '14px', fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }
+export const BS = { padding: '8px 12px', background: PANEL_BG, border: PANEL_BORDER, borderRadius: '6px', fontSize: '14px', cursor: 'pointer', fontFamily: 'inherit', color: '#fff' }
+export const BD = { padding: '8px 12px', background: 'rgba(220, 38, 38, 0.12)', border: '1px solid rgba(220, 38, 38, 0.32)', borderRadius: '6px', color: '#fca5a5', fontSize: '14px', cursor: 'pointer', fontFamily: 'inherit' }
+export const CARD = { background: PANEL_BG, border: PANEL_BORDER, borderRadius: '6px' }
+export const CARD_INNER = { background: PANEL_BG_STRONG, border: PANEL_BORDER, borderRadius: '6px' }
+export const TABLE_WRAP = { background: PANEL_BG, border: PANEL_BORDER, borderRadius: '6px', overflow: 'hidden' }
 export const TABLE_ROW = { background: 'transparent', borderBottom: '1px solid rgba(255,255,255,0.06)' }
 
 export function SectionTitle({ title, action }) {
@@ -33,7 +33,8 @@ export function SectionTitle({ title, action }) {
 }
 
 export function Surface({ children, style = {} }) {
-  return <div style={{ ...CARD_INNER, padding: '22px', ...style }}>{children}</div>
+  const { background, boxShadow, borderRadius, ...layout } = style
+  return <section className="admin-section" style={layout}>{children}</section>
 }
 
 export function Msg({ text }) {

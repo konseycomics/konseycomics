@@ -58,9 +58,20 @@ export async function loadPreviewData({ requireStaff = false } = {}) {
     members: admin ? team.map(item => item.isim) : [],
     teamProfiles: team,
     catalog: { Yazarlar: records(authors), Çizerler: records(artists), Kategoriler: records(categories), Türler: records(genres) },
-    slides: (Array.isArray(values.anasayfa_hero_slider) ? values.anasayfa_hero_slider : []).map((item, index) => ({
-      id: item.id || index, original: item, title: item.baslik || 'Slayt ' + (index + 1), seriesId: item.seri_id == null ? '' : String(item.seri_id), description: item.aciklama, badge: item.badge, action: item.buton1_metin, secondary: item.buton2_metin, category: item.kategori_etiket, status: item.durum, link: item.buton1_link || '', cover: item.kapak_url, background: item.arka_plan_url, live: item.aktif !== false,
-    })),
+    slides: (Array.isArray(values.anasayfa_hero_slider) ? values.anasayfa_hero_slider : []).map((item, index) => {
+      const linked = series.find(row => String(row.id) === String(item.seri_id))
+      return {
+        id: item.id || index, original: item, seriesId: item.seri_id == null ? '' : String(item.seri_id),
+        title: item.baslik || linked?.baslik || 'Slayt ' + (index + 1),
+        description: item.aciklama || linked?.ozet || '', badge: item.badge || 'Öne Çıkan',
+        action: item.buton1_metin || 'İncele →', secondary: item.buton2_metin || 'Tüm Seriler',
+        category: item.kategori_etiket || linked?.kategori, status: item.durum || linked?.durum,
+        link: item.buton1_link || (linked?.slug ? '/seri/' + linked.slug : ''),
+        cover: item.kapak_url || linked?.kapak_url,
+        background: item.arka_plan_url || values.seri_detay_vitrin?.[String(item.seri_id)]?.arka_plan_url || linked?.arkaplan_url || linked?.kapak_url,
+        live: item.aktif !== false,
+      }
+    }),
     settings: {
       title: typeof values.meta_baslik === 'string' ? values.meta_baslik : '',
       description: typeof values.meta_aciklama === 'string' ? values.meta_aciklama : '',

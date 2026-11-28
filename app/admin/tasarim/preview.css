@@ -289,3 +289,10 @@
 .kp-profile-identity strong { overflow: hidden; text-overflow: ellipsis; }
 .kp-profile-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 .kp-profile-actions > * { display: flex; justify-content: center; align-items: center; text-decoration: none; min-height: 38px; }
+.kp-profile-actions > * { gap: 6px; }
+.kp-profile-role { display: inline-flex; margin-top: 3px; padding: 2px 7px; background: #343047; color: #ddc8ff; border-radius: 5px; font-size: 11px; }
+.kp-chapter-heading-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.kp-chapter-cover-credits { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: start; gap: 18px; }
+.kp-chapter-cover-credits .kp-upload-card { width: 100%; max-width: 240px; }
+.kp-chapter-cover-credits .kp-page-image img { max-height: 360px; }
+@media(max-width: 540px) { .kp-chapter-cover-credits { grid-template-columns: 1fr; } }

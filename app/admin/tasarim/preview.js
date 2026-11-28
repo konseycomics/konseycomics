@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { Activity, ArrowDown, ArrowUp, GripVertical, BookOpen, ChartNoAxesColumnIncreasing, CheckSquare, Clock, Images, Layers, Plus, Search, CalendarDays, Settings, MessageSquare, Award, Tag, PenLine, Share2, FileText, UserCircle, Users, X } from 'lucide-react'
+import { Activity, ArrowDown, ArrowUp, GripVertical, BookOpen, ChartNoAxesColumnIncreasing, CheckSquare, Clock, Images, Layers, Plus, Search, CalendarDays, Settings, MessageSquare, Award, Tag, PenLine, Share2, FileText, UserCircle, Users, X, LogOut, ExternalLink } from 'lucide-react'
+import { roleLabel } from '../../lib/roles'
 import { normalizeArchiveText } from '../../lib/seriesArchive'
 import './preview.css'
 import { Statistics, ReadingReport } from './reports'
@@ -39,7 +40,7 @@ async function notifyChapter(item, chapter, availableAt) {
 }
 
 const navigationGroups = [
-  ['Panel', [['home', 'Genel Bakış', Activity], ['homepage', 'Hero Slider', Images]]],
+  ['Panel', [['home', 'Genel Bakış', Activity], ['homepage', 'Hero Slider', Images], ['scheduled', 'Planlananlar', CalendarDays]]],
   ['İçerik', [['series', 'Seriler', Layers], ['credits', 'Yazarlar & Çizerler', PenLine], ['taxonomy', 'Türler & Kategoriler', Tag], ['team', 'Ekip ve İş Takibi', CheckSquare]]],
   ['Topluluk', [['community', 'Konsey Planet', Users], ['comments', 'Yorumlar', MessageSquare], ['users', 'Kullanıcılar', UserCircle], ['titles', 'Unvanlar', Award]]],
   ['Raporlar', [['stats', 'İstatistikler', ChartNoAxesColumnIncreasing], ['reads', 'Okuma Sayıları', BookOpen]]],
@@ -383,6 +384,9 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     window.addEventListener('popstate', restoreEditor)
     return () => window.removeEventListener('popstate', restoreEditor)
   }, [production])
+  const [chapterNumber, setChapterNumber] = useState('')
+  const [chapterTitle, setChapterTitle] = useState('')
+  const [autoChapterTitle, setAutoChapterTitle] = useState(true)
   const [chapterStatus, setChapterStatus] = useState('Taslak')
   const [chapterCover, setChapterCover] = useState([])
   const [chapterPages, setChapterPages] = useState([])
@@ -470,7 +474,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
   }, [production])
 
   function go(next) {
-    if (production && !['home','series'].includes(next) && !(next === 'team' ? sections.tasks : sections[next])) return
+    if (production && !['home','series','scheduled'].includes(next) && !(next === 'team' ? sections.tasks : sections[next])) return
     pageRequest.current += 1
     setPage(next)
     window.scrollTo(0, 0)
@@ -521,6 +525,10 @@ export default function DesignPreview({ production = false, sections = {}, onExi
 
   function editChapter(item, chapter) {
     openSeries(item.id)
+    const number = chapter?.number ?? Math.max(0, ...item.chapters.map(entry => Number(entry.number) || 0)) + 1
+    setChapterNumber(String(number))
+    setChapterTitle(chapter?.title || item.title + ' #' + number)
+    setAutoChapterTitle(!chapter?.title || chapter.title === item.title + ' #' + number)
     setChapterStatus(chapter?.status || 'Taslak')
     setChapterCover(chapter?.cover ? [{ name: 'Mevcut kapak', src: chapter.cover }] : [])
     setChapterPages(chapter?.pages || [])
@@ -603,7 +611,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     const next = {
       ...chapter, id: chapter?.id ?? demoId(), number,
       title: data.get('title'), publishDate,
-      drive: data.get('drive'), download: data.get('download'), pdf: data.get('pdf'), cbr: data.get('cbr'),
+      drive: chapter?.drive || '', download: data.get('pdf') || '', pdf: data.get('pdf'), cbr: data.get('cbr'),
       translator: data.get('translator'), lettering: data.get('lettering'), graphics: data.get('graphics'),
       status: chapterStatus, cover: chapterCover[0]?.src, pages: chapterPages,
     }
@@ -727,7 +735,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     async function load() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
-      const { data } = await supabase.from('profiller').select('kullanici_adi,avatar_url').eq('id', user.id).single()
+      const { data } = await supabase.from('profiller').select('kullanici_adi,avatar_url,rol').eq('id', user.id).single()
       if (active) setIdentity(data)
       const [seriesRows, chapterRows, settingsRows] = await Promise.all([
         supabase.from('seriler').select('id,baslik,created_at').order('created_at', { ascending: false }).limit(5),
@@ -855,13 +863,13 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     <aside className="kp-nav">
       <Image className="kp-logo" src="/demo/logo.png" width={532} height={175} alt="Konsey Comics" loading="eager" unoptimized />
       <nav aria-label="Yönetim menüsü">{navigationGroups.map(([group, entries]) => <div className="kp-nav-group" key={group}>
-        <small>{group}</small>{entries.filter(([key]) => !production || key === 'home' || key === 'series' || (key === 'team' ? sections.tasks : sections[key])).map(([key, label, Icon]) => <button type="button" key={key} aria-current={key === page ? 'page' : undefined} onClick={() => go(key)}><Icon size={19} />{label}</button>)}
+        <small>{group}</small>{entries.filter(([key]) => !production || key === 'home' || key === 'series' || key === 'scheduled' || (key === 'team' ? sections.tasks : sections[key])).map(([key, label, Icon]) => <button type="button" key={key} aria-current={key === page ? 'page' : undefined} onClick={() => go(key)}><Icon size={19} />{label}</button>)}
       </div>)}</nav>
       <div className="kp-profile kp-profile-account">
         <div className="kp-profile-identity">{identity?.avatar_url ? <Image src={identity.avatar_url} width={36} height={36} alt="" unoptimized /> : <UserCircle size={36} />}
-          <strong>{identity?.kullanici_adi || (production ? 'Yönetici' : 'Yerel önizleme')}</strong>
+          <span><strong>{identity?.kullanici_adi || (production ? 'Yönetici' : 'Yerel önizleme')}</strong>{identity?.rol && <small className="kp-profile-role">{roleLabel(identity.rol)}</small>}</span>
         </div>
-        {production && <div className="kp-profile-actions"><Link className="kp-action-link" href="/">Siteye Dön</Link><button type="button" className="kp-danger" onClick={onExit}>Çıkış</button></div>}
+        {production && <div className="kp-profile-actions"><Link className="kp-action-link" href="/"><ExternalLink size={15} />Siteye Dön</Link><button type="button" className="kp-danger" onClick={onExit}><LogOut size={15} />Çıkış</button></div>}
       </div>
     </aside>
     <main className="kp-main">
@@ -902,18 +910,26 @@ export default function DesignPreview({ production = false, sections = {}, onExi
           <div className="kp-controls"><button type="submit" className="kp-primary" value="save" disabled={savingSeries}>{savingSeries ? 'Kaydediliyor…' : 'Kaydet'}</button>{!editing && <button type="submit" value="chapter" disabled={savingSeries}>Kaydet ve İlk Bölümü Ekle</button>}</div>
         </form>}
         {formType === 'chapter' && <form className="kp-form kp-editor" onSubmit={saveChapter}>
+          <button type="submit" className="kp-success kp-save" disabled={pageLoad !== 'idle' || savingChapter}>{savingChapter ? 'Kaydediliyor…' : chapterStatus === 'Planlandı' ? 'Yayını Planla' : chapterStatus === 'Yayında' ? 'Şimdi Paylaş' : 'Taslak Kaydet'}</button>
           <div className="kp-split equal">
             <Panel title={editing.title}>
-              <Field label="Bölüm Numarası" name="number" type="number" min="1" defaultValue={chapter?.number ?? Math.max(0, ...editing.chapters.map(item => item.number)) + 1} required />
-              <Field label="Bölüm Başlığı" name="title" defaultValue={chapter?.title} />
-              <ImageUpload label="Bölüm Kapağı Yükle" images={chapterCover} onChange={setChapterCover} />
-              <div className="kp-editor-grid">{[['translator', 'Çevirmen'], ['lettering', 'Balonlama'], ['graphics', 'Grafik']].map(([key, label]) => <Choice key={key} name={key} label={label} initial={chapter?.[key] || ''} options={[{ id: '', name: 'Seç' }, ...optionsFor(people)]} />)}</div>
+              <div className="kp-chapter-heading-fields">
+                <Field label="Bölüm Numarası" name="number" type="number" min="1" required value={chapterNumber} onChange={event => {
+                  setChapterNumber(event.target.value)
+                  if (autoChapterTitle) setChapterTitle(editing.title + ' #' + event.target.value)
+                }} />
+                <Field label="Bölüm Başlığı" name="title" value={chapterTitle} required onChange={event => { setChapterTitle(event.target.value); setAutoChapterTitle(false) }} />
+              </div>
+              <div className="kp-chapter-cover-credits">
+                <ImageUpload label="Bölüm Kapağı Yükle" images={chapterCover} onChange={setChapterCover} />
+                <div className="kp-stack">{[['translator', 'Çevirmen'], ['lettering', 'Balonlama'], ['graphics', 'Grafik']].map(([key, label]) => <Choice key={key} name={key} label={label} initial={chapter?.[key] || ''} options={[{ id: '', name: 'Seç' }, ...optionsFor(people)]} />)}</div>
+              </div>
             </Panel>
             <Panel title="Yayın ve Bağlantılar">
               {production && editing.publication === 'taslak' && <p>Seri taslakta. Bölümü yayımlamadan veya planlamadan önce seriyi yayımla.</p>}
               <Choice label="Yayın Durumu" name="status" value={chapterStatus} onChange={setChapterStatus} options={[{ id: 'Taslak', name: 'Taslak Kaydet' }, { id: 'Planlandı', name: 'Planla' }, { id: 'Yayında', name: 'Şimdi Paylaş' }]} />
               {chapterStatus === 'Planlandı' && <Field label="Yayın Tarihi ve Saati" name="publishDate" type="datetime-local" defaultValue={chapter?.publishDate} required />}
-              {[['drive', 'Okuma Bağlantısı'], ['download', 'İndirme Bağlantısı'], ['pdf', 'PDF Bağlantısı'], ['cbr', 'CBR Bağlantısı']].map(([key, label]) => <Field key={key} label={label} name={key} type="url" defaultValue={chapter?.[key]} />)}
+              {[['pdf', 'PDF Bağlantısı'], ['cbr', 'CBR Bağlantısı']].map(([key, label]) => <Field key={key} label={label} name={key} type="url" defaultValue={chapter?.[key]} />)}
             </Panel>
           </div>
           <Panel title="Bölüm Sayfaları">
@@ -931,10 +947,10 @@ export default function DesignPreview({ production = false, sections = {}, onExi
       {page === 'home' && <>
         <div className="kp-metrics kp-home-metrics">{metrics.map(([label, number, Icon], i) => <div className="kp-metric" key={label}><i className={'metric-' + i}><Icon size={26} /></i><div>{label}<strong>{number == null ? '—' : number.toLocaleString('tr-TR')}</strong></div></div>)}</div>
         <div className="kp-split">
-          <Panel title="Planlananlar"><Table headers={['Kapak', 'Seri Adı', 'Bölüm', 'Durum', 'Planlanan Yayın']} rows={pending.map(({ item, chapter }) => ({ id: item.id + ':' + chapter.id, cells: [
-            <div key="cover" className="kp-thumb"><Picture src={item.cover} /></div>,
-            <button key="series" type="button" className="kp-link" onClick={() => editChapter(item, chapter)}>{item.title}</button>,
-            'Bölüm ' + chapter.number, <Badge key="status" value={chapter.status} />, chapter.publishDate ? new Date(chapter.publishDate).toLocaleString('tr-TR') : '—',
+          <Panel title="Planlananlar"><Table headers={['Kapak', 'Seri Adı', 'Bölüm', 'Planlanan Yayın', 'İşlem']} rows={pending.map(({ item, chapter }) => ({ id: item.id + ':' + chapter.id, cells: [
+            <div key="cover" className="kp-thumb"><Picture src={chapter.cover || item.cover} /></div>, item.title,
+            'Bölüm ' + chapter.number, new Date(chapter.publishDate).toLocaleString('tr-TR'),
+            <button key="edit" type="button" onClick={() => editChapter(item, chapter)}>Planlamayı Düzenle</button>,
           ] }))} /></Panel>
           {(!production || sections.homepage) && <Panel title="Hero Slider">{homepageSlide ? <SiteHero item={homepageSlide} /> : <p>Yayında slayt yok.</p>}<button className="kp-primary kp-wide" type="button" onClick={() => go('homepage')}><Images size={17} /> Slider’ı Düzenle</button></Panel>}
         </div>
@@ -943,6 +959,11 @@ export default function DesignPreview({ production = false, sections = {}, onExi
           <Panel title="Son Hareketler"><ul className="kp-activity">{activity.map(row => <li key={row.id}>{row.text}<small>{new Date(row.date).toLocaleString('tr-TR')}</small></li>)}</ul>{!activity.length && <p>Henüz hareket bulunamadı.</p>}</Panel>
         </div>
       </>}
+      {page === 'scheduled' && <>          <Panel title="Planlananlar"><Table headers={['Kapak', 'Seri Adı', 'Bölüm', 'Planlanan Yayın', 'İşlem']} rows={pending.map(({ item, chapter }) => ({ id: item.id + ':' + chapter.id, cells: [
+            <div key="cover" className="kp-thumb"><Picture src={chapter.cover || item.cover} /></div>, item.title,
+            'Bölüm ' + chapter.number, new Date(chapter.publishDate).toLocaleString('tr-TR'),
+            <button key="edit" type="button" onClick={() => editChapter(item, chapter)}>Planlamayı Düzenle</button>,
+          ] }))} /></Panel></>}
       {page === 'homepage' && <>
         <div className="kp-split kp-slider-layout">
           <section className="kp-panel kp-slider-list">

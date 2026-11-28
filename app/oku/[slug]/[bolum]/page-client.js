@@ -167,7 +167,7 @@ export default function Okuyucu({ initialData }) {
       } catch (error) {
         console.warn('Bolum goruntuleme sayisi guncellenemedi:', error?.message || error)
       }
-    }, 8000)
+    }, 15000)
 
     return () => {
       cancelled = true

@@ -296,3 +296,5 @@
 .kp-chapter-cover-credits .kp-upload-card { width: 100%; max-width: 240px; }
 .kp-chapter-cover-credits .kp-page-image img { max-height: 360px; }
 @media(max-width: 540px) { .kp-chapter-cover-credits { grid-template-columns: 1fr; } }
+.kp-slider-list .kp-site-hero { touch-action: none; cursor: move; }
+.kp-slide-rows li[draggable=true] { cursor: grab; }

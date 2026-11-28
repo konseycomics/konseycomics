@@ -985,12 +985,13 @@ function IndependentWorksSection() {
 
 export default function Home({ seriler: initialSeries = [], bolumler: initialChapters = [], siteAyarlari: initialSettings = {}, liderlik = {}, forumTopics = [], renderedAt = null }) {
   const [catalog, setCatalog] = useState(() => ({ seriler: initialSeries, bolumler: initialChapters, siteAyarlari: initialSettings }))
+  const [heroReady, setHeroReady] = useState(false)
   const { seriler, bolumler, siteAyarlari } = catalog
   useEffect(() => {
     let active = true
     loadLiveHome(publicBrowser).then(latest => {
-      if (active) setCatalog(latest)
-    }).catch(() => { /* Keep the usable snapshot during a temporary outage. */ })
+      if (active) { setCatalog(latest); setHeroReady(true) }
+    }).catch(() => { if (active) setHeroReady(true) })
     return () => { active = false }
   }, [])
   const [currentTime, setCurrentTime] = useState(null)
@@ -1032,7 +1033,7 @@ export default function Home({ seriler: initialSeries = [], bolumler: initialCha
             ozet: slide.aciklama || seri?.ozet || '',
             kapak_url: slide.kapak_url || seri?.kapak_url || '',
             hero_gorsel_url: slide.arka_plan_url || seri?.hero_gorsel_url || seri?.arkaplan_url || '',
-            arka_plan_fit: slide.arka_plan_fit || 'cover',
+            arka_plan_fit: slide.arka_plan_fit || 'cover', arka_plan_zoom: slide.arka_plan_zoom || 1,
             arka_plan_pozisyon: typeof slide.arka_plan_x === 'number' && typeof slide.arka_plan_y === 'number'
               ? `${slide.arka_plan_x}% ${slide.arka_plan_y}%`
               : slide.arka_plan_pozisyon || 'center center',
@@ -1265,7 +1266,7 @@ export default function Home({ seriler: initialSeries = [], bolumler: initialCha
           </div>
         </section>
       )}
-      <Hero seriler={heroSeriler} slides={heroSlides} />
+      {heroReady ? <Hero seriler={heroSeriler} slides={heroSlides} /> : <div aria-label="Slider yükleniyor" style={{minHeight:'60vh',background:'#090a0d'}} />}
 
       <section className="site-section" style={{ marginTop: '28px' }}>
         <div className="home-search-grid">

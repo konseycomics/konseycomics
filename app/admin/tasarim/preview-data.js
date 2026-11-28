@@ -65,11 +65,11 @@ export async function loadPreviewData({ requireStaff = false } = {}) {
         title: item.baslik || linked?.baslik || 'Slayt ' + (index + 1),
         description: item.aciklama || linked?.ozet || '', badge: item.badge || 'Öne Çıkan',
         action: item.buton1_metin || 'İncele →', secondary: item.buton2_metin || 'Tüm Seriler',
-        category: item.kategori_etiket || linked?.kategori, status: item.durum || linked?.durum,
+        category: item.kategori_etiket || linked?.kategoriler?.isim || linked?.kategori, status: item.durum || linked?.durum,
         link: item.buton1_link || (linked?.slug ? '/seri/' + linked.slug : ''),
         cover: item.kapak_url || linked?.kapak_url,
         background: item.arka_plan_url || values.seri_detay_vitrin?.[String(item.seri_id)]?.arka_plan_url || linked?.arkaplan_url || linked?.kapak_url,
-        live: item.aktif !== false,
+        zoom: item.arka_plan_zoom || 1, x: item.arka_plan_x ?? 50, y: item.arka_plan_y ?? 50, live: item.aktif !== false,
       }
     }),
     settings: {
@@ -122,7 +122,8 @@ export async function loadPreviewAdminDetails(role) {
     enabled('unvanlar', supabase.from('unvan_tanimlari').select('id,isim,kazanma_tipi,gereken_seviye,seri_id,aktif').order('siralama').order('id')),
     enabled('unvanlar', supabase.from('kullanici_unvanlari').select('unvan_id,kullanici_id,one_cikarildi').order('unvan_id').order('kullanici_id')),
   ])
-  return { profiles, comments, visits, seriesViews, chapterViews, readerEvents, winners, titles, unlocks }
+  const {data:team} = await supabase.from('ekip').select('profil_id,isim')
+  return { profiles, comments, visits, seriesViews, chapterViews, readerEvents, winners, titles, unlocks, team:team || [] }
 }
 
 export async function loadPreviewPublicDetails(series) {

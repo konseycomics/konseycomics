@@ -186,7 +186,7 @@ export default function Hero({ seriler = [], slides = [] }) {
             inset: 0,
             width: '100%',
             height: '100%',
-            objectFit: heroBackgroundFit,
+            objectFit: heroBackgroundFit, transform: 'scale(' + (seri.arka_plan_zoom || 1) + ')',
             objectPosition: heroBackgroundPosition,
             opacity: 0.85,
             transform: 'scale(1)',

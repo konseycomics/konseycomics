@@ -127,11 +127,19 @@ export function ReadingReport({ series, data, ui }) {
   const listedSeries = start ? series.map(item => ({ ...item, reads: data?.seriesViews ? seriesCounts.get(String(item.id)) || 0 : null })) : series
   const listedChapters = start ? chapters.map(item => ({ ...item, reads: data?.chapterViews ? chapterCounts.get(String(item.remoteId)) || 0 : null })) : chapters
   const profiles = new Map((data?.profiles || []).map(item => [String(item.id), item]))
-  const readers = countBy((data?.readerEvents || []).filter(row => !start || within(dateKey(row.okundu_at), start)), 'kullanici_id')
-  const winners = ['daily', 'weekly'].map((kind, i) => {
-    const winner = data?.winners?.find(row => [kind, i === 0 ? 'gunluk' : 'haftalik'].includes(row.donem_tipi))
-    return { id: kind, cells: [i === 0 ? 'Günlük' : 'Haftalık', winner && <Avatar key="user" profile={profiles.get(String(winner.kullanici_id))} />, winner?.donem_anahtari || '—', number(winner?.okuma_sayisi)] }
-  })
+  const excluded = new Set((data?.team || []).map(row => String(row.profil_id)).filter(id => id !== 'null'))
+  for (const member of data?.team || []) {
+    const name = String(member.isim || '').toLocaleLowerCase('tr-TR').trim()
+    if (!name) continue
+    const match = [...profiles.values()].find(profile => String(profile.id) === String(member.profil_id))
+      || [...profiles.values()].find(profile => String(profile.kullanici_adi || '').toLocaleLowerCase('tr-TR').includes(name))
+    if (match) excluded.add(String(match.id))
+  }
+  const readers = countBy((data?.readerEvents || []).filter(row => !excluded.has(String(row.kullanici_id)) && (!start || within(dateKey(row.okundu_at), start))), 'kullanici_id')
+  const winners = (data?.winners || []).slice(0,5).map(winner => ({
+    id: winner.id, cells: [({gunluk:'Günlük',haftalik:'Haftalık',tum:'Tüm Zamanlar'})[winner.donem_tipi] || winner.donem_tipi,
+      <Avatar key="user" profile={profiles.get(String(winner.kullanici_id))} />, winner.donem_anahtari || '—', number(winner.okuma_sayisi)],
+  }))
   return <>
     <MetricStrip items={reportCards} />
     <Tabs values={periodNames} value={period} onChange={setPeriod} />

@@ -108,9 +108,11 @@ function Picture({ src, wide = false }) {
   return <div className={wide ? 'kp-art wide' : 'kp-art'}>{src ? <Image src={src} width={wide ? 600 : 192} height={wide ? 246 : 288} alt="" unoptimized /> : <BookOpen aria-hidden="true" />}</div>
 }
 
-function SiteHero({ item, seriesPage = false }) {
-  return <div className={'kp-site-hero' + (seriesPage ? ' series' : '')} aria-label={seriesPage ? 'Seri sayfası önizlemesi' : 'Site görünümü önizlemesi'}>
-    {(item?.background || item?.cover) && <Image className="kp-hero-background" src={item.background || item.cover} width={900} height={420} alt="" unoptimized />}
+function SiteHero({ item, seriesPage = false, onPosition }) {
+  return <div className={'kp-site-hero' + (seriesPage ? ' series' : '')} aria-label={seriesPage ? 'Seri sayfası önizlemesi' : 'Site görünümü önizlemesi'}
+    onPointerDown={onPosition ? event => { event.currentTarget.setPointerCapture(event.pointerId) } : undefined}
+    onPointerMove={onPosition ? event => { if (event.buttons !== 1) return; const box = event.currentTarget.getBoundingClientRect(); onPosition({ x: Math.max(0, Math.min(100, (event.clientX-box.left)/box.width*100)), y: Math.max(0, Math.min(100, (event.clientY-box.top)/box.height*100)) }) } : undefined}>
+    {(item?.background || item?.cover) && <Image className="kp-hero-background" style={{objectPosition:(item.x ?? 50)+'% '+(item.y ?? 50)+'%',transform:'scale('+(item.zoom || 1)+')'}} src={item.background || item.cover} width={900} height={420} alt="" unoptimized />}
     <div className="kp-hero-content">
       <div>{item?.badge && <span className="kp-badge purple">{item.badge}</span>}
         <h3>{item?.title || 'Seri başlığı'}</h3>
@@ -666,9 +668,10 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     setSlides(previous => previous.map(item => item.id === slideId ? { ...item, ...fields } : item))
   }
 
+  const slideDrag = useRef(null)
   const [savingSlides, setSavingSlides] = useState(false)
   async function saveSlides(event) {
-    event.preventDefault()
+    event?.preventDefault()
     if (savingSlides) return
     if (!production) { setSavedSlides(slides); setNotice('Slaytlar önizlemede kaydedildi.'); return }
     setSavingSlides(true)
@@ -684,7 +687,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
           ...item.original, id:item.original?.id || String(item.id),
           seri_id:item.seriesId || null, baslik:item.title, aciklama:item.description || '', badge:item.badge || '',
           buton1_metin:item.action || '', buton1_link:item.link || '', aktif:item.live,
-          kapak_url:await upload(item.coverFile,item.cover), arka_plan_url:await upload(item.backgroundFile,item.background),
+          kapak_url:await upload(item.coverFile,item.cover), arka_plan_url:await upload(item.backgroundFile,item.background), arka_plan_zoom:item.zoom || 1, arka_plan_x:item.x ?? 50, arka_plan_y:item.y ?? 50,
         })
       }
       const payload = { anahtar:'anasayfa_hero_slider', deger:values, guncellendi_at:new Date().toISOString() }
@@ -712,7 +715,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     if (!item) return
     updateSlide({ seriesId: id, title: item.title, description: item.description || '', cover: item.cover,
       background: item.background || item.cover, link: item.slug ? '/seri/' + item.slug : '',
-      category: catalog.Kategoriler.find(value => value.id === item.category)?.name || '', status: item.status,
+      category: catalog.Kategoriler.find(value => value.id === item.category)?.name || item.categoryName || '', status: item.status,
       badge: 'Öne Çıkan', action: 'İncele →', secondary: 'Tüm Seriler' })
   }
 
@@ -879,9 +882,9 @@ export default function DesignPreview({ production = false, sections = {}, onExi
       {source === 'error' && <p role="status">Gerçek kayıtlar yüklenemedi. Örnek veriler gösteriliyor. <button type="button" onClick={() => window.location.reload()}>Tekrar Dene</button></p>}
       {fullEditor ? <>
         <button type="button" className="kp-link" onClick={() => setForm(null)}>← {editing ? editing.title : 'Seriler'}</button>
-        <header className="kp-heading"><h1>{editorTitle}</h1></header>
+        <header className="kp-heading"><h1>{editorTitle}</h1>{formType === 'series' && <button type="submit" form="kp-series-form" value="save" className="kp-success" disabled={savingSeries}>Kaydet</button>}</header>
         {notice && <p role="status">{notice}</p>}
-        {formType === 'series' && <form className="kp-form kp-editor" onSubmit={saveSeries}>
+        {formType === 'series' && <form id="kp-series-form" className="kp-form kp-editor" onSubmit={saveSeries}>
           <div className="kp-split equal">
             <Panel title="Seri Bilgileri">
               <SiteHero item={{ ...seriesText, cover: seriesCover[0]?.src, background: seriesBanner[0]?.src }} seriesPage />
@@ -910,7 +913,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
           <div className="kp-controls"><button type="submit" className="kp-primary" value="save" disabled={savingSeries}>{savingSeries ? 'Kaydediliyor…' : 'Kaydet'}</button>{!editing && <button type="submit" value="chapter" disabled={savingSeries}>Kaydet ve İlk Bölümü Ekle</button>}</div>
         </form>}
         {formType === 'chapter' && <form className="kp-form kp-editor" onSubmit={saveChapter}>
-          <button type="submit" className="kp-success kp-save" disabled={pageLoad !== 'idle' || savingChapter}>{savingChapter ? 'Kaydediliyor…' : chapterStatus === 'Planlandı' ? 'Yayını Planla' : chapterStatus === 'Yayında' ? 'Şimdi Paylaş' : 'Taslak Kaydet'}</button>
+          <button type="submit" className="kp-success kp-save" disabled={pageLoad !== 'idle' || savingChapter}>{savingChapter ? 'Kaydediliyor…' : chapter?.status === 'Yayında' ? 'Kaydet' : chapterStatus === 'Planlandı' ? 'Yayını Planla' : chapterStatus === 'Yayında' ? 'Şimdi Paylaş' : 'Taslak Kaydet'}</button>
           <div className="kp-split equal">
             <Panel title={editing.title}>
               <div className="kp-chapter-heading-fields">
@@ -927,7 +930,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
             </Panel>
             <Panel title="Yayın ve Bağlantılar">
               {production && editing.publication === 'taslak' && <p>Seri taslakta. Bölümü yayımlamadan veya planlamadan önce seriyi yayımla.</p>}
-              <Choice label="Yayın Durumu" name="status" value={chapterStatus} onChange={setChapterStatus} options={[{ id: 'Taslak', name: 'Taslak Kaydet' }, { id: 'Planlandı', name: 'Planla' }, { id: 'Yayında', name: 'Şimdi Paylaş' }]} />
+              {chapter?.status === 'Yayında' ? <div><strong>Yayın Durumu</strong><Badge value="Yayında" /></div> : <Choice label="Yayın Durumu" name="status" value={chapterStatus} onChange={setChapterStatus} options={[{ id: 'Taslak', name: 'Taslak Kaydet' }, { id: 'Planlandı', name: 'Planla' }, { id: 'Yayında', name: 'Şimdi Paylaş' }]} />}
               {chapterStatus === 'Planlandı' && <Field label="Yayın Tarihi ve Saati" name="publishDate" type="datetime-local" defaultValue={chapter?.publishDate} required />}
               {[['pdf', 'PDF Bağlantısı'], ['cbr', 'CBR Bağlantısı']].map(([key, label]) => <Field key={key} label={label} name={key} type="url" defaultValue={chapter?.[key]} />)}
             </Panel>
@@ -937,7 +940,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
               {pageLoad === 'loading' && <p role="status">Mevcut bölüm sayfaları yükleniyor…</p>}
               {pageLoad === 'error' && <button type="button" onClick={() => editChapter(editing, chapter)}>Sayfalar yüklenemedi · Tekrar dene</button>}
           </Panel>
-          <button type="submit" className="kp-primary kp-save" disabled={pageLoad !== 'idle' || savingChapter}>{savingChapter ? 'Kaydediliyor…' : chapterStatus === 'Planlandı' ? 'Yayını Planla' : chapterStatus === 'Yayında' ? 'Şimdi Paylaş' : 'Taslak Kaydet'}</button>
+          <button type="submit" className="kp-primary kp-save" disabled={pageLoad !== 'idle' || savingChapter}>{savingChapter ? 'Kaydediliyor…' : chapter?.status === 'Yayında' ? 'Kaydet' : chapterStatus === 'Planlandı' ? 'Yayını Planla' : chapterStatus === 'Yayında' ? 'Şimdi Paylaş' : 'Taslak Kaydet'}</button>
         </form>}
       </> : <>
       <header className="kp-heading"><h1>{current ? current.title : heading}</h1>
@@ -968,8 +971,13 @@ export default function DesignPreview({ production = false, sections = {}, onExi
         <div className="kp-split kp-slider-layout">
           <section className="kp-panel kp-slider-list">
             <strong>Site Önizlemesi</strong>
-            <SiteHero item={slide} />
-            <ul className="kp-slide-rows" aria-label="Slayt sırası">{slides.map((item, index) => <li key={item.id}>
+            <SiteHero item={slide} onPosition={updateSlide} />
+            <ul className="kp-slide-rows" aria-label="Slayt sırası">{slides.map((item, index) => <li key={item.id} draggable onDragStart={event => { slideDrag.current = item.id; event.dataTransfer.setData('text/plain', String(item.id)) }} onDragOver={event => event.preventDefault()} onDrop={event => {
+              event.preventDefault()
+              const from = slides.findIndex(value => value.id === slideDrag.current)
+              if (from < 0) return
+              const next = [...slides]; const [moved] = next.splice(from, 1); next.splice(index, 0, moved); setSlides(next); slideDrag.current = null
+            }}>
               <button type="button" className="kp-slide-select" aria-pressed={item.id === slideId} onClick={() => setSlideId(item.id)}>
                 <Picture src={item.background || item.cover} wide /><span><strong>{item.title}</strong><Badge value={item.live ? 'Yayında' : 'Pasif'} /></span>
               </button>
@@ -978,6 +986,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
                 <button type="button" aria-label={item.title + ' aşağı taşı'} disabled={index === slides.length - 1} onClick={() => moveSlide(item.id, 1)}><ArrowDown size={16} /></button>
               </div>
             </li>)}</ul>
+            <button type="button" className="kp-success kp-slider-button" disabled={savingSlides} onClick={() => saveSlides()}>Sıralamayı Kaydet</button>
             <button type="button" className="kp-success kp-slider-button" onClick={() => {
               const id = demoId()
               setSlides(previous => [...previous, { id, title: 'Yeni slayt', link: '', live: false }])
@@ -992,6 +1001,9 @@ export default function DesignPreview({ production = false, sections = {}, onExi
               <Field label="Rozet" value={slide.badge || ''} onChange={event => updateSlide({ badge: event.target.value })} />
               <Field label="Düğme Metni" value={slide.action || ''} onChange={event => updateSlide({ action: event.target.value })} />
             </div>
+            <Field label="Kategori Etiketi" value={slide.category || ''} onChange={event => updateSlide({category:event.target.value})} />
+            <label>Banner Yakınlığı<input type="range" min="1" max="2.5" step="0.05" value={slide.zoom || 1} onChange={event => updateSlide({zoom:Number(event.target.value)})} /></label>
+            <button type="button" onClick={() => updateSlide({zoom:1,x:50,y:50})}>Banner Konumunu Sıfırla</button>
             <Field label="Bağlantı" value={slide.link || ''} onChange={event => updateSlide({ link: event.target.value })} />
             <ImageUpload label="Slayt Kapağını Değiştir" images={slide.cover ? [{ name: 'Kapak', src: slide.cover, file:slide.coverFile }] : []} onChange={images => updateSlide({ cover: images[0]?.src,coverFile:images[0]?.file })} />
             <ImageUpload label="Slayt Bannerını Değiştir" images={slide.background ? [{ name: 'Banner', src: slide.background, file:slide.backgroundFile }] : []} onChange={images => updateSlide({ background: images[0]?.src,backgroundFile:images[0]?.file })} wide />

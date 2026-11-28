@@ -32,6 +32,13 @@ export default {
       if (request.headers.has('next-action') || origin && origin !== new URL(request.url).origin) {
         return Response.json({ error: 'Forbidden.' }, { status: 403, headers })
       }
+      if (pathname === '/api/admin/reading') {
+        const { adminReading } = await import('../../app/lib/adminReading.js')
+        const result = await adminReading(request, { env })
+        const response = new Response(result.body, result)
+        for (const [key, value] of Object.entries(headers)) response.headers.set(key, value)
+        return response
+      }
       if (needsInteractiveSession(pathname)) {
         const access = await authorizePreviewStaff(request, env, fetch, true)
         if (access.error) {

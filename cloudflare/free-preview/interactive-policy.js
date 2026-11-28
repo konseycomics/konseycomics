@@ -9,7 +9,7 @@ const POSTS = new Set([
 export function allowsInteractiveApi(path, method, env) {
   if (env.KONSEY_PREVIEW_ACCOUNTS !== '1' || env.KONSEY_PREVIEW_INTERACTIVE !== '1') return false
   return method === 'POST' && POSTS.has(path)
-    || method === 'GET' && path === '/api/community/moderation'
+    || method === 'GET' && ['/api/community/moderation', '/api/admin/reading'].includes(path)
 }
 
 export function isLiveForum(path, env) {

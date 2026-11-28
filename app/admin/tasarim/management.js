@@ -50,7 +50,7 @@ export function CommentsPage({ records, profiles, series, onChange, busy, isPubl
       const path = entry?.slug && (chapter ? '/oku/' + encodeURIComponent(entry.slug) + '/' + chapter.number : !row.bolum_id ? '/seri/' + encodeURIComponent(entry.slug) : '')
       const href = path && path + '?yorum=' + encodeURIComponent(row.ust_yorum_id || row.id) + '#yorumlar'
       return [{ id: row.id, cells: [person(user), <div key="work"><strong>{entry?.title || 'Seri'}</strong><small>{chapter ? 'Bölüm ' + chapter.number : row.bolum_id ? 'Bölüm yorumu' : 'Seri yorumu'}</small></div>, row.icerik,
-        row.created_at ? new Date(row.created_at).toLocaleDateString('tr-TR') : '—',
+        row.created_at ? <time key="date" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString('tr-TR', { timeZone:'Europe/Istanbul', dateStyle:'short', timeStyle:'short' })}</time> : '—',
         <div key="actions" className="kp-controls kp-row-actions">{href && <a className="kp-action-link" target="_blank" rel="noreferrer" href={href}>Yoruma Git</a>}
           {confirm === row.id ? <><button type="button" className="kp-danger" disabled={busy} onClick={async () => { if (await onChange(records.filter(item => item.id !== row.id && item.ust_yorum_id !== row.id), localNotice(), { id: row.id })) setConfirm(null) }}>Silmeyi Onayla</button><button type="button" onClick={() => setConfirm(null)}>Vazgeç</button></> : <button type="button" className="kp-danger" onClick={() => setConfirm(row.id)}>Sil</button>}</div>,
       ] }]

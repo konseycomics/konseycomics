@@ -106,6 +106,18 @@ export async function loadPreviewPages(chapterId, mode) {
   return pages.map((page, index) => ({ name: 'Sayfa ' + (index + 1), src: page.gorsel_url }))
 }
 
+async function loadAdminReaderEvents(role) {
+  if (!canManageSection(role, 'okuma')) return null
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session?.access_token) return null
+  try {
+    const result = await fetch('/api/admin/reading', { headers: { Authorization:'Bearer ' + session.access_token }, cache:'no-store' })
+    if (!result.ok) return null
+    const body = await result.json()
+    return Array.isArray(body.events) ? body.events : null
+  } catch { return null }
+}
+
 export async function loadPreviewAdminDetails(role) {
   const enabled = (section, query) => canManageSection(role, section)
     ? fetchAllRows(query).catch(() => null)
@@ -117,7 +129,7 @@ export async function loadPreviewAdminDetails(role) {
     enabled('istatistik', supabase.from('ziyaretler').select('id,created_at,oturum_id,ziyaretci_id,kullanici_id').gte('created_at', start).order('id')),
     enabled('okuma', supabase.from('seri_goruntuleme_kayitlari').select('seri_id,goruntulenme_gunu').gte('goruntulenme_gunu', start.slice(0, 10)).order('goruntulenme_gunu').order('seri_id')),
     enabled('okuma', supabase.from('bolum_goruntuleme_kayitlari').select('bolum_id,goruntulenme_gunu').gte('goruntulenme_gunu', start.slice(0, 10)).order('goruntulenme_gunu').order('bolum_id')),
-    enabled('okuma', supabase.from('kullanici_bolum_okumalari').select('kullanici_id,bolum_id,okundu_at').gte('completion_ratio', 0.7).order('id')),
+    loadAdminReaderEvents(role),
     enabled('okuma', supabase.from('okuyucu_liderlik_odulleri').select('id,donem_tipi,donem_anahtari,kullanici_id,okuma_sayisi').order('created_at', { ascending: false }).order('id')),
     enabled('unvanlar', supabase.from('unvan_tanimlari').select('id,isim,kazanma_tipi,gereken_seviye,seri_id,aktif').order('siralama').order('id')),
     enabled('unvanlar', supabase.from('kullanici_unvanlari').select('unvan_id,kullanici_id,one_cikarildi').order('unvan_id').order('kullanici_id')),

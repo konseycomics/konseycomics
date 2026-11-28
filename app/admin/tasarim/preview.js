@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { Activity, ArrowDown, ArrowUp, GripVertical, BookOpen, ChartNoAxesColumnIncreasing, CheckSquare, Clock, Images, Layers, Plus, Search, CalendarDays, Settings, MessageSquare, Award, Tag, PenLine, Share2, FileText, UserCircle, Users, X, LogOut, ExternalLink } from 'lucide-react'
+import { Eye, Activity, ArrowDown, ArrowUp, GripVertical, BookOpen, ChartNoAxesColumnIncreasing, CheckSquare, Clock, Images, Layers, Plus, Search, CalendarDays, Settings, MessageSquare, Award, Tag, PenLine, Share2, FileText, UserCircle, Users, X, LogOut, ExternalLink } from 'lucide-react'
 import { roleLabel } from '../../lib/roles'
 import { normalizeArchiveText } from '../../lib/seriesArchive'
 import './preview.css'
@@ -64,7 +64,7 @@ const initialCatalog = {
   Kategoriler: ARCHIVE_CATEGORIES.map(({ name, logo }) => ({ id: name, name, cover: logo })),
   Türler: ['Macera', 'Fantastik', 'Bilim Kurgu'].map(name => ({ id: name, name })),
 }
-const seriesStatuses = ['Taslak', 'Yayında', 'Devam Ediyor', 'Ara Verildi', 'Tamamlandı', 'Tek Sayılık']
+const seriesStatuses = ['Devam Ediyor', 'Ara Verildi', 'Tamamlandı', 'Tek Sayılık']
 const members = ['Elif', 'Mert', 'Deniz']
 const initialSeries = titles.map((title, id) => ({
   id, title, category: ARCHIVE_CATEGORIES[id % ARCHIVE_CATEGORIES.length].name, cover: art('series-' + id), status: ['Yayında', 'Devam Ediyor', 'Ara Verildi', 'Tamamlandı'][id % 4],
@@ -98,7 +98,7 @@ function buildTaskExamples(series) {
 const initialSlides = titles.slice(0, 4).map((title, id) => ({
   id, title, link: '', cover: id === 0 ? art('hero') : art('series-' + id), live: id !== 3,
 }))
-const badgeColors = { Hazır: 'green', Yayında: 'green', 'Yayına Hazır': 'green', 'Devam Ediyor': 'blue', Taslak: 'blue', Çeviri: 'blue', Balonlama: 'amber', 'Ara Verildi': 'amber', Kontrol: 'purple', Planlandı: 'purple', Tamamlandı: 'purple', İncelemede: 'amber', Onaylandı: 'green', Kilitlendi: 'purple' }
+const badgeColors = { Hazır: 'green', Yayında: 'green', 'Yayına Hazır': 'green', 'Devam Ediyor': 'blue', 'Devam Eden':'blue', 'Askıya Alındı':'amber', Taslak: 'neutral', Çeviri: 'blue', Balonlama: 'amber', 'Ara Verildi': 'amber', Kontrol: 'purple', Planlandı: 'blue', Tamamlandı: 'green', İncelemede: 'amber', Onaylandı: 'green', Kilitlendi: 'purple' }
 
 function Badge({ value }) {
   return <span className={'kp-badge ' + (badgeColors[value] || '')}>{value}</span>
@@ -347,6 +347,8 @@ export default function DesignPreview({ production = false, sections = {}, onExi
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('Tümü')
   const [categoryFilter, setCategoryFilter] = useState('')
+  const [seriesSort, setSeriesSort] = useState('Yeni → Eski')
+  const [seriesPublication, setSeriesPublication] = useState('taslak')
   const [sort, setSort] = useState('Yeni → Eski')
   const [catalog, setCatalog] = useState(initialCatalog)
   const [catalogEditor, setCatalogEditor] = useState(null)
@@ -389,6 +391,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
   const [chapterNumber, setChapterNumber] = useState('')
   const [chapterTitle, setChapterTitle] = useState('')
   const [autoChapterTitle, setAutoChapterTitle] = useState(true)
+  const [chapterPublishDate, setChapterPublishDate] = useState('')
   const [chapterStatus, setChapterStatus] = useState('Taslak')
   const [chapterCover, setChapterCover] = useState([])
   const [chapterPages, setChapterPages] = useState([])
@@ -433,17 +436,19 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     categoryCards.get(key).count += 1
   }
   const libraryCategories = [...categoryCards.values()]
+  const completedByChapter = new Map()
+  for (const row of details?.readerEvents || []) completedByChapter.set(String(row.bolum_id),(completedByChapter.get(String(row.bolum_id)) || 0)+1)
   const librarySeries = series.filter(item => matches(item.title, query)
-    && (status === 'Tümü' || item.status === status)
-    && (!categoryFilter || categoryBySeries.get(item.id) === categoryFilter))
+    && (status === 'Tümü' || item.status === status || (status === 'Taslak' && item.publication === 'taslak') || (status === 'Planlandı' && item.publication === 'planlandi'))
+    && (!categoryFilter || categoryBySeries.get(item.id) === categoryFilter)).sort((a,b) => seriesSort === 'En Çok Görüntülenen' ? (b.reads || 0)-(a.reads || 0) || a.title.localeCompare(b.title,'tr') : seriesSort === 'A → Z' ? a.title.localeCompare(b.title,'tr') : (seriesSort === 'Yeni → Eski' ? -1 : 1) * ((Date.parse(a.createdAt) || 0)-(Date.parse(b.createdAt) || 0)))
   const slide = slides.find(item => item.id === slideId)
-  const homepageSlide = savedSlides.find(item => item.live)
+  const homepageSlide = savedSlides.find(item => item.live && (!item.original?.baslangic_tarihi || Date.parse(item.original.baslangic_tarihi)<=Date.now()) && (!item.original?.bitis_tarihi || Date.parse(item.original.bitis_tarihi)>Date.now()))
   const [previewTime, setPreviewTime] = useState(() => Date.now())
   useEffect(() => {
     const timer = setInterval(() => setPreviewTime(Date.now()), 60000)
     return () => clearInterval(timer)
   }, [])
-  const pending = series.flatMap(item => item.chapters.filter(chapter => chapter.status === 'Planlandı' && Date.parse(chapter.publishDate) > previewTime).map(chapter => ({ item, chapter })))
+  const pending = [...series.filter(item => item.publication === 'planlandi' && Date.parse(item.publishedAt) > previewTime).map(item => ({item,chapter:{id:'series',cover:item.cover,publishDate:item.publishedAt,isSeries:true}})), ...series.flatMap(item => item.chapters.filter(chapter => chapter.status === 'Planlandı' && Date.parse(chapter.publishDate) > previewTime).map(chapter => ({ item, chapter }))) ]
     .sort((a, b) => Date.parse(a.chapter.publishDate) - Date.parse(b.chapter.publishDate))
 
   useEffect(() => {
@@ -507,6 +512,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
   }
 
   function editSeries(item) {
+    setSeriesPublication(item?.publication || 'taslak')
     setSeriesText({ title: item?.title || '', description: item?.description || '' })
     setSeriesCover(item?.cover ? [{ name: 'Mevcut kapak', src: item.cover }] : [])
     setSeriesBanner(item?.background ? [{ name: 'Mevcut banner', src: item.background }] : [])
@@ -532,6 +538,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     setChapterTitle(chapter?.title || item.title + ' #' + number)
     setAutoChapterTitle(!chapter?.title || chapter.title === item.title + ' #' + number)
     setChapterStatus(chapter?.status || 'Taslak')
+    setChapterPublishDate(chapter?.publishDate || '')
     setChapterCover(chapter?.cover ? [{ name: 'Mevcut kapak', src: chapter.cover }] : [])
     setChapterPages(chapter?.pages || [])
     setForm({ type: 'chapter', item, chapter })
@@ -558,8 +565,11 @@ export default function DesignPreview({ production = false, sections = {}, onExi
       description: data.get('description'), status: data.get('status'), slug: data.get('slug'),
       format: data.get('format'), year: data.get('year'), category: data.get('category'), categoryName: data.get('category') === existing?.category ? existing?.categoryName : '',
       genres: data.getAll('genres'), authors: data.getAll('authors'), artists: data.getAll('artists'),
-      featured: data.has('featured'), chapters: existing?.chapters ?? [],
+      featured: existing?.featured || false, createdAt: existing?.createdAt || new Date().toISOString(), chapters: existing?.chapters ?? [],
     }
+    if (seriesPublication === 'planlandi' && !(Date.parse(data.get('seriesPublishDate')) > Date.now())) { setNotice('Planlamak için ileri bir tarih ve saat seç.'); return }
+    item.publication = seriesPublication
+    item.publishedAt = seriesPublication === 'planlandi' ? new Date(data.get('seriesPublishDate')).toISOString() : seriesPublication === 'yayinda' ? existing?.publishedAt || new Date().toISOString() : null
     if (!item.title) { setNotice('Seri adı zorunlu.'); return }
     item.cover = seriesCover[0]?.src
     item.background = seriesBanner[0]?.src
@@ -573,20 +583,21 @@ export default function DesignPreview({ production = false, sections = {}, onExi
         await requirePublishWorkspace()
         const cover = await upload(seriesCover[0],'seri')
         const banner = (item.background || '') !== (existing?.background || '') ? await upload(seriesBanner[0],'hero') : null
-        const publication = item.status === 'Taslak' ? 'taslak' : item.status === 'Yayında' || !existing || existing.publication === 'taslak' ? 'yayinda' : null
+        const publication = seriesPublication
         const storedStatus = item.format === 'Tek Sayılık' ? 'Tek Sayılık' : ({'Devam Ediyor':'Devam Eden','Ara Verildi':'Askıya Alındı','Tamamlandı':'Tamamlandı'})[item.status] || existing?.storedStatus || 'Devam Eden'
         const { data: id, error } = await supabase.rpc('admin_save_series_v1',{
           p_id:existing?.id ?? null, p_authors:item.authors.map(yazar_id => ({yazar_id})), p_artists:item.artists.map(cizer_id => ({cizer_id})), p_banner:banner,
           p_series:{ baslik:item.title, slug, ozet:item.description, kapak_url:cover, kategori_id:item.category || null,
             kategori:category?.name || 'Çizgi Roman', tur:item.format === 'Tek Sayılık' ? 'tek' : 'seri', turler:item.genres,
             yil:item.year ? Number(item.year) : null, one_cikan:item.featured,
-            durum:storedStatus, yayin_durumu:publication },
+            durum:storedStatus, yayin_durumu:publication, yayin_tarihi:item.publishedAt, hero_slider:data.has('heroSlider') },
         })
         if (error || !id) throw new Error(error?.message || 'Seri kaydedilemedi.')
         Object.assign(item,{id:String(id),cover,slug,categoryName:category?.name || 'Çizgi Roman',background:banner ?? existing?.background, publication:publication ?? existing?.publication, storedStatus})
       } catch (error) { setNotice('Seri kaydedilemedi: ' + error.message); return }
       finally { setSavingSeries(false) }
     }
+    if (production) await refreshSavedSlides()
     setSeries(previous => existing ? previous.map(entry => entry.id === item.id ? item : entry) : [...previous, item])
     if (addChapter) editChapter(item)
     else openSeries(item.id)
@@ -640,7 +651,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
             drive_link:next.drive || null, indirme_link:next.download || next.pdf || null,
             pdf_indirme_link:next.pdf || next.download || null, cbr_indirme_link:next.cbr || null,
             cevirmen_id:personId(next.translator), balonlama_id:personId(next.lettering), grafik_id:personId(next.graphics),
-            yayin_durumu:publication, yayin_tarihi:availableAt,
+            yayin_durumu:publication, yayin_tarihi:availableAt, hero_slider:data.has('heroSlider'),
           },
           p_pages: pages,
         })
@@ -656,12 +667,17 @@ export default function DesignPreview({ production = false, sections = {}, onExi
         setSavingChapter(false)
       }
     }
+    if (production) await refreshSavedSlides()
     setSeries(previous => previous.map(entry => entry.id === item.id ? {
       ...entry, chapters: chapter ? entry.chapters.map(value => value.id === next.id ? next : value) : [...entry.chapters, next],
     } : entry))
     setForm(null)
     setNotice(production ? 'Bölüm kaydedildi.' : 'Bölüm önizlemede kaydedildi.')
     if (notification && !(await notification)) setNotice('Bölüm kaydedildi. Takipçi bildirimi gönderilemedi.')
+  }
+
+  async function refreshSavedSlides() {
+    try { const data=await loadPreviewData({requireStaff:true}); setSlides(data.slides); setSavedSlides(data.slides) } catch { /* Saved content remains successful; reload can refresh the slider. */ }
   }
 
   function updateSlide(fields) {
@@ -740,16 +756,11 @@ export default function DesignPreview({ production = false, sections = {}, onExi
       if (!user) return
       const { data } = await supabase.from('profiller').select('kullanici_adi,avatar_url,rol').eq('id', user.id).single()
       if (active) setIdentity(data)
-      const [seriesRows, chapterRows, settingsRows] = await Promise.all([
-        supabase.from('seriler').select('id,baslik,created_at').order('created_at', { ascending: false }).limit(5),
-        supabase.from('bolumler').select('id,baslik,sayi,created_at').order('created_at', { ascending: false }).limit(5),
-        supabase.from('site_ayarlari').select('anahtar,guncellendi_at').order('guncellendi_at', { ascending: false }).limit(5),
-      ])
-      const rows = [
-        ...(seriesRows.data || []).map(row => ({ id:'s'+row.id, text:row.baslik + ' serisi eklendi.', date:row.created_at })),
-        ...(chapterRows.data || []).map(row => ({ id:'b'+row.id, text:row.baslik + ' · Bölüm ' + row.sayi + ' eklendi.', date:row.created_at })),
-        ...(settingsRows.data || []).map(row => ({ id:'a'+row.anahtar, text:({anasayfa_hero_slider:'Hero Slider',sosyal_medya:'Sosyal medya',meta_baslik:'SEO başlığı',meta_aciklama:'SEO açıklaması',seri_detay_vitrin:'Seri bannerları'})[row.anahtar] || 'Site ayarı', date:row.guncellendi_at })),
-      ].filter(row => row.date).sort((a,b) => Date.parse(b.date)-Date.parse(a.date)).slice(0,6)
+      const {data: events,error} = await supabase.from('admin_activity').select('id,actor_name,entity,label,action,created_at').order('created_at',{ascending:false}).limit(6)
+      const names={seriler:'Seri',bolumler:'Bölüm',admin_team_tasks:'Görev',profiller:'Kullanıcı',yorumlar:'Yorum',site_ayarlari:'Ayar',yazarlar:'Yazar',cizerler:'Çizer',kategoriler:'Kategori',turler:'Tür',unvan_tanimlari:'Unvan',ekip:'Ekip'}
+      const actions={INSERT:'ekledi',UPDATE:'güncelledi',DELETE:'sildi'}
+      const rows=(events || []).map(row => ({id:row.id,text:row.actor_name+' · '+(names[row.entity] || row.entity)+' · '+row.label+' · '+actions[row.action],date:row.created_at}))
+      if (error) return
       if (active) setActivity(rows)
     }
     load()
@@ -895,7 +906,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
                 <Choice label="Eser Biçimi" name="format" initial={editing?.format} options={optionsFor(['Seri', 'Tek Sayılık'])} />
                 <Field label="Yıl" name="year" type="number" min="1" defaultValue={editing?.year} />
                 <Choice label="Kategori" name="category" initial={editing?.category ?? ''} options={[{ id: '', name: 'Kategori seç' }, ...catalog.Kategoriler]} />
-                <Choice label="Durum" name="status" initial={editing?.status || 'Taslak'} options={optionsFor(seriesStatuses)} />
+                <Choice label="Durum" name="status" initial={seriesStatuses.includes(editing?.status) ? editing.status : 'Devam Ediyor'} options={optionsFor(seriesStatuses)} />
               </div>
               <Choice label="Türler" name="genres" initial={editing?.genres || []} options={catalog.Türler} multiple />
             </Panel>
@@ -903,10 +914,14 @@ export default function DesignPreview({ production = false, sections = {}, onExi
               <Panel title="Yazarlar ve Çizerler">
                 {[['Yazarlar', 'authors'], ['Çizerler', 'artists']].map(([type, name]) => <CreditField key={type} type={type} name={name} list={catalog[type]} initial={editing?.[name] || []} onAdd={entry => addCredit(type, entry)} />)}
               </Panel>
+              <Panel title="Yayın">
+                {editing?.publication === 'yayinda' ? <Badge value="Yayında" /> : <Choice label="Yayın Durumu" value={seriesPublication} onChange={setSeriesPublication} options={[{id:'taslak',name:'Taslak Kaydet'},{id:'planlandi',name:'Planla'},{id:'yayinda',name:'Şimdi Paylaş'}]} />}
+                {seriesPublication === 'planlandi' && <Field label="Seri Yayın Tarihi ve Saati" name="seriesPublishDate" type="datetime-local" defaultValue={editing?.publishedAt ? new Date(Date.parse(editing.publishedAt)-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16) : ''} required />}
+              </Panel>
               <Panel title="Seri Sayfası">
                 <ImageUpload label="Dikey Kapak Yükle" images={seriesCover} onChange={setSeriesCover} />
                 <ImageUpload label="Seri Sayfası Bannerı Yükle" images={seriesBanner} onChange={setSeriesBanner} wide />
-                <label className="kp-check"><input name="featured" type="checkbox" defaultChecked={editing?.featured} /> Ana sayfada öne çıkar</label>
+                <label className="kp-check"><input name="heroSlider" type="checkbox" /> Hero Slider’a ekle</label>
               </Panel>
             </div>
           </div>
@@ -931,7 +946,11 @@ export default function DesignPreview({ production = false, sections = {}, onExi
             <Panel title="Yayın ve Bağlantılar">
               {production && editing.publication === 'taslak' && <p>Seri taslakta. Bölümü yayımlamadan veya planlamadan önce seriyi yayımla.</p>}
               {chapter?.status === 'Yayında' ? <div><strong>Yayın Durumu</strong><Badge value="Yayında" /></div> : <Choice label="Yayın Durumu" name="status" value={chapterStatus} onChange={setChapterStatus} options={[{ id: 'Taslak', name: 'Taslak Kaydet' }, { id: 'Planlandı', name: 'Planla' }, { id: 'Yayında', name: 'Şimdi Paylaş' }]} />}
-              {chapterStatus === 'Planlandı' && <Field label="Yayın Tarihi ve Saati" name="publishDate" type="datetime-local" defaultValue={chapter?.publishDate} required />}
+              {!chapter && editing.publication === 'planlandi' && Date.parse(editing.publishedAt)>Date.now() && <button type="button" onClick={() => {
+                setChapterStatus('Planlandı'); const date=new Date(editing.publishedAt); setChapterPublishDate(new Date(+date-date.getTimezoneOffset()*60000).toISOString().slice(0,16))
+              }}>Seriyle Aynı Zamanda Yayımla</button>}
+              {chapterStatus === 'Planlandı' && <Field label="Yayın Tarihi ve Saati" name="publishDate" type="datetime-local" value={chapterPublishDate} onChange={event => setChapterPublishDate(event.target.value)} required />}
+              <label className="kp-check"><input name="heroSlider" type="checkbox" /> Hero Slider’a ekle</label>
               {[['pdf', 'PDF Bağlantısı'], ['cbr', 'CBR Bağlantısı']].map(([key, label]) => <Field key={key} label={label} name={key} type="url" defaultValue={chapter?.[key]} />)}
             </Panel>
           </div>
@@ -952,8 +971,8 @@ export default function DesignPreview({ production = false, sections = {}, onExi
         <div className="kp-split">
           <Panel title="Planlananlar"><Table headers={['Kapak', 'Seri Adı', 'Bölüm', 'Planlanan Yayın', 'İşlem']} rows={pending.map(({ item, chapter }) => ({ id: item.id + ':' + chapter.id, cells: [
             <div key="cover" className="kp-thumb"><Picture src={chapter.cover || item.cover} /></div>, item.title,
-            'Bölüm ' + chapter.number, new Date(chapter.publishDate).toLocaleString('tr-TR'),
-            <button key="edit" type="button" onClick={() => editChapter(item, chapter)}>Planlamayı Düzenle</button>,
+            chapter.isSeries ? 'Seri' : 'Bölüm ' + chapter.number, new Date(chapter.publishDate).toLocaleString('tr-TR'),
+            <button key="edit" type="button" onClick={() => chapter.isSeries ? editSeries(item) : editChapter(item, chapter)}>Planlamayı Düzenle</button>,
           ] }))} /></Panel>
           {(!production || sections.homepage) && <Panel title="Hero Slider">{homepageSlide ? <SiteHero item={homepageSlide} /> : <p>Yayında slayt yok.</p>}<button className="kp-primary kp-wide" type="button" onClick={() => go('homepage')}><Images size={17} /> Slider’ı Düzenle</button></Panel>}
         </div>
@@ -964,8 +983,8 @@ export default function DesignPreview({ production = false, sections = {}, onExi
       </>}
       {page === 'scheduled' && <>          <Panel title="Planlananlar"><Table headers={['Kapak', 'Seri Adı', 'Bölüm', 'Planlanan Yayın', 'İşlem']} rows={pending.map(({ item, chapter }) => ({ id: item.id + ':' + chapter.id, cells: [
             <div key="cover" className="kp-thumb"><Picture src={chapter.cover || item.cover} /></div>, item.title,
-            'Bölüm ' + chapter.number, new Date(chapter.publishDate).toLocaleString('tr-TR'),
-            <button key="edit" type="button" onClick={() => editChapter(item, chapter)}>Planlamayı Düzenle</button>,
+            chapter.isSeries ? 'Seri' : 'Bölüm ' + chapter.number, new Date(chapter.publishDate).toLocaleString('tr-TR'),
+            <button key="edit" type="button" onClick={() => chapter.isSeries ? editSeries(item) : editChapter(item, chapter)}>Planlamayı Düzenle</button>,
           ] }))} /></Panel></>}
       {page === 'homepage' && <>
         <div className="kp-split kp-slider-layout">
@@ -979,7 +998,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
               const next = [...slides]; const [moved] = next.splice(from, 1); next.splice(index, 0, moved); setSlides(next); slideDrag.current = null
             }}>
               <button type="button" className="kp-slide-select" aria-pressed={item.id === slideId} onClick={() => setSlideId(item.id)}>
-                <Picture src={item.background || item.cover} wide /><span><strong>{item.title}</strong><Badge value={item.live ? 'Yayında' : 'Pasif'} /></span>
+                <Picture src={item.background || item.cover} wide /><span><strong>{item.title}</strong><Badge value={!item.live ? 'Pasif' : Date.parse(item.original?.baslangic_tarihi)>Date.now() ? 'Planlandı' : 'Yayında'} /></span>
               </button>
               <div className="kp-order-actions">
                 <button type="button" aria-label={item.title + ' yukarı taşı'} disabled={index === 0} onClick={() => moveSlide(item.id, -1)}><ArrowUp size={16} /></button>
@@ -1033,8 +1052,8 @@ export default function DesignPreview({ production = false, sections = {}, onExi
             <div>{item.name}<strong>{item.count.toLocaleString('tr-TR')}</strong></div>
           </button>)}
         </div>
-        <div className="kp-controls"><SearchBox label="Seri ara" value={query} onChange={setQuery} /><Filter label="Seri durumu" value={status} onChange={setStatus} options={['Tümü', ...new Set(series.map(item => item.status))]} /></div>
-        <div className="kp-library">{librarySeries.map(item => <button className="kp-card" type="button" key={item.id} onClick={() => openSeries(item.id)}><Picture src={item.cover} /><strong>{item.title}</strong><small>{item.chapters.length} bölüm</small><Badge value={item.status} /></button>)}</div>
+        <div className="kp-controls"><SearchBox label="Seri ara" value={query} onChange={setQuery} /><Filter label="Seri sıralaması" value={seriesSort} onChange={setSeriesSort} options={['Yeni → Eski', 'Eski → Yeni', 'En Çok Görüntülenen', 'A → Z']} /><Filter label="Seri durumu" value={status} onChange={setStatus} options={['Tümü', 'Taslak', 'Planlandı', ...new Set(series.map(item => item.status))]} /></div>
+        <div className="kp-library">{librarySeries.map(item => <button className="kp-card" type="button" key={item.id} onClick={() => openSeries(item.id)}><Picture src={item.cover} /><strong>{item.title}</strong><small>{item.chapters.length} bölüm</small><span className="kp-card-reads"><Eye size={15} />{(item.reads || 0).toLocaleString('tr-TR')} görüntülenme</span><span className="kp-card-badges"><Badge value={item.status} />{item.publication && item.publication !== 'yayinda' && <Badge value={item.publication === 'taslak' ? 'Taslak' : 'Planlandı'} />}</span></button>)}</div>
         {!librarySeries.length && <p>Bu filtrelerle eşleşen seri yok.</p>}
       </>}
       {page === 'series' && current && <>
@@ -1046,10 +1065,10 @@ export default function DesignPreview({ production = false, sections = {}, onExi
           <button className="kp-primary kp-series-edit" type="button" onClick={() => editSeries(current)}>Seriyi Düzenle</button>
         </div></div>
         <div className="kp-heading"><h2>Bölümler ({current.chapters.length})</h2><button type="button" className="kp-primary" onClick={() => editChapter(current)}><Plus size={18} />Bölüm Ekle</button></div>
-          <div className="kp-controls"><SearchBox label="Bölüm ara" value={query} onChange={setQuery} /><Filter label="Bölüm durumu" value={status} onChange={setStatus} options={['Tümü', 'Taslak', 'Yayında', 'Planlandı']} /><Filter label="Sıralama" value={sort} onChange={setSort} options={['Yeni → Eski', 'Eski → Yeni']} /></div>
+          <div className="kp-controls"><SearchBox label="Bölüm ara" value={query} onChange={setQuery} /><Filter label="Bölüm durumu" value={status} onChange={setStatus} options={['Tümü', 'Taslak', 'Yayında', 'Planlandı']} /><Filter label="Sıralama" value={sort} onChange={setSort} options={['Yeni → Eski', 'Eski → Yeni', 'En Çok Görüntülenen']} /></div>
           <Tabs values={['Tümü', 'Taslaklar', 'Planlananlar']} value={{ Tümü: 'Tümü', Taslak: 'Taslaklar', Planlandı: 'Planlananlar' }[status]} onChange={next => setStatus({ Tümü: 'Tümü', Taslaklar: 'Taslak', Planlananlar: 'Planlandı' }[next])} />
           {!current.chapters.length && <p>İlk bölümü eklemek için yukarıdaki Bölüm Ekle düğmesini kullan.</p>}
-          <div className="kp-library">{current.chapters.filter(chapter => matches('Bölüm ' + chapter.number, query) && (status === 'Tümü' || chapter.status === status)).sort((a, b) => sort === 'Yeni → Eski' ? b.number - a.number : a.number - b.number).map(chapter => <article className="kp-card" key={chapter.id}><Picture src={chapter.cover || current.cover} /><strong>Bölüm {chapter.number}</strong>{chapter.title && <small>{chapter.title}</small>}<Badge value={chapter.status} /><button type="button" onClick={() => editChapter(current, chapter)}>Düzenle</button></article>)}</div>
+          <div className="kp-library">{current.chapters.filter(chapter => matches('Bölüm ' + chapter.number, query) && (status === 'Tümü' || chapter.status === status)).sort((a, b) => sort === 'En Çok Görüntülenen' ? (b.reads || 0)-(a.reads || 0) || b.number-a.number : sort === 'Yeni → Eski' ? b.number - a.number : a.number - b.number).map(chapter => <article className="kp-card" key={chapter.id}><Picture src={chapter.cover || current.cover} /><strong>Bölüm {chapter.number}</strong>{chapter.title && <small>{chapter.title}</small>}<span className="kp-card-reads"><Eye size={15} />{(chapter.reads || 0).toLocaleString('tr-TR')} görüntülenme</span><small>{details?.readerEvents ? (completedByChapter.get(String(chapter.id)) || 0).toLocaleString('tr-TR') : '—'} tamamlanan okuma</small><Badge value={chapter.status} /><button type="button" onClick={() => editChapter(current, chapter)}>Düzenle</button></article>)}</div>
       </>}
       {page === 'team' && <>
         <Tabs values={!production || sections.team ? ['Görevler', 'Ekip Üyeleri'] : ['Görevler']} value={tab} onChange={value => { setTab(value); setTaskEditor(null) }} />

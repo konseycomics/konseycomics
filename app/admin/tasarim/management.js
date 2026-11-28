@@ -72,8 +72,17 @@ export function UsersPage({ profiles, onChange, busy, production, ui }) {
     if (!profiles) setSamples(next)
     setEditing(null)
   }
+  const today = new Intl.DateTimeFormat('en-CA', {timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+  const midnight = new Date(today+'T00:00:00+03:00')
+  const yesterday = new Date(+midnight-86400000)
+  const week = new Date(+midnight-((new Date(today+'T12:00:00Z').getUTCDay()+6)%7)*86400000)
+  const month = new Date(today.slice(0,7)+'-01T00:00:00+03:00')
+  const countSince = (start,end) => profiles?.filter(profile => Date.parse(profile.created_at)>=+start && Date.parse(profile.created_at)<+end).length
   return <>
+    <div className="kp-registration-metrics">
     <TotalCount label="Toplam Kullanıcı" count={profiles?.length} detail={profiles ? null : 'Gerçek toplam için admin oturumu gerekiyor'} />
+    {[['Dünkü Kayıtlar',yesterday,midnight],['Bugünkü Kayıtlar',midnight,new Date()],['Bu Haftaki Kayıtlar',week,new Date()],['Bu Ayki Kayıtlar',month,new Date()]].map(([label,start,end]) => <TotalCount key={label} label={label} count={countSince(start,end)} />)}
+    </div>
     <Panel title="Kullanıcı Yönetimi">
     {!profiles && <p>{production ? 'Kullanıcı kayıtları henüz yüklenmedi veya erişilemiyor.' : 'Örnek hesaplar gösteriliyor. Tüm kullanıcıları görmek için yetkili admin oturumu gerekiyor.'}</p>}
     <div className="kp-controls"><SearchBox label="Kullanıcı ara" value={query} onChange={setQuery} />
@@ -82,6 +91,7 @@ export function UsersPage({ profiles, onChange, busy, production, ui }) {
     <ul className="kp-user-list">{rows.filter(profile => matches(profile.kullanici_adi || '', query) && (filter === 'Tümü' || profile.askiya_alindi === (filter === 'Banlı'))).map(profile => <li className="kp-user-card" key={profile.id}>
       <div className="kp-user-main">
         {person(profile)}
+        <span className="kp-user-created">Kayıt: {profile.created_at ? <time dateTime={profile.created_at}>{new Date(profile.created_at).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'short',timeStyle:'short'})}</time> : '—'}</span>
         <div className="kp-user-state"><Badge value={roleLabel(profile.rol)} /><Badge value={profile.askiya_alindi ? 'Banlı' : 'Aktif'} /></div>
         {profile.rol !== 'kurucu' && <div className="kp-row-actions">
           <button type="button" aria-expanded={editing === profile.id} onClick={() => setEditing(editing === profile.id ? null : profile.id)}>Yetkiyi Düzenle</button>

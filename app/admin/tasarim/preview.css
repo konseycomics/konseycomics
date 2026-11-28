@@ -298,3 +298,14 @@
 @media(max-width: 540px) { .kp-chapter-cover-credits { grid-template-columns: 1fr; } }
 .kp-slider-list .kp-site-hero { touch-action: none; cursor: move; }
 .kp-slide-rows li[draggable=true] { cursor: grab; }
+
+.kp-card-reads { display:flex; align-items:center; gap:6px; font-size:13px; color:#d2dbe5; }
+.kp-registration-metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;}
+.kp-registration-metrics .kp-metrics {display:block;}
+.kp-user-created {font-size:12px;color:#aeb4c1;white-space:nowrap;}
+
+.kp-user-main {grid-template-columns:minmax(120px,1fr) minmax(145px,1fr) minmax(100px,1fr) auto;}
+@media(max-width:1050px){.kp-user-main{grid-template-columns:1fr 1fr}.kp-user-main .kp-row-actions{grid-column:auto}}
+@media(max-width:600px){.kp-user-main{grid-template-columns:1fr}.kp-user-created{white-space:normal}}
+
+.kp-card-badges {display:flex;gap:6px;flex-wrap:wrap;}

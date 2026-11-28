@@ -34,7 +34,7 @@ export async function loadPreviewData({ requireStaff = false } = {}) {
     ? db.from('site_ayarlari').select('anahtar,deger').order('anahtar')
     : db.from('site_ayarlari').select('anahtar,deger').in('anahtar', ['anasayfa_hero_slider', 'seri_detay_vitrin', 'sosyal_medya']).order('anahtar')
   const [series, chapters, authors, artists, categories, genres, credits, artwork, team, settings] = await Promise.all([
-    rows('seriler', 'id,baslik,slug,ozet,kapak_url,arkaplan_url,durum,tur,yil,kategori_id,turler,one_cikan,goruntuleme_sayisi,yayin_durumu,yayin_tarihi,kategori,kategoriler(isim)', 'baslik'),
+    rows('seriler', 'id,created_at,baslik,slug,ozet,kapak_url,arkaplan_url,durum,tur,yil,kategori_id,turler,one_cikan,goruntuleme_sayisi,yayin_durumu,yayin_tarihi,kategori,kategoriler(isim)', 'baslik'),
     rows('bolumler', 'id,seri_id,sayi,baslik,kapak_url,yayin_durumu,yayin_tarihi,drive_link,indirme_link,pdf_indirme_link,cbr_indirme_link,cevirmen_id,balonlama_id,grafik_id,goruntuleme_sayisi'),
     rows('yazarlar', 'id,isim,biyografi,fotograf_url', 'isim'),
     rows('cizerler', 'id,isim,biyografi,fotograf_url', 'isim'),
@@ -81,9 +81,9 @@ export async function loadPreviewData({ requireStaff = false } = {}) {
       const id = String(item.id)
       return {
         id, title: item.baslik, slug: item.slug, description: item.ozet, cover: item.kapak_url, background: values.seri_detay_vitrin?.[id]?.arka_plan_url || item.arkaplan_url,
-        storedStatus:item.durum,
-        publication: item.yayin_durumu, publishedAt: item.yayin_tarihi,
-        status: item.yayin_durumu === 'taslak' ? 'Taslak' : ({ 'Devam Eden': 'Devam Ediyor', 'Askıya Alındı': 'Ara Verildi' }[item.durum] || item.durum || 'Devam Ediyor'),
+        storedStatus:item.durum, createdAt:item.created_at,
+        publication: isPublished(item) ? 'yayinda' : item.yayin_durumu, publishedAt: item.yayin_tarihi,
+        status: ({ 'Devam Eden': 'Devam Ediyor', 'Askıya Alındı': 'Ara Verildi' }[item.durum] || item.durum || 'Devam Ediyor'),
         format: item.tur === 'tek' ? 'Tek Sayılık' : 'Seri', year: item.yil, category: item.kategori_id == null ? '' : String(item.kategori_id), categoryName: archiveCategory(item),
         genres: Array.isArray(item.turler) ? item.turler.map(String) : [], featured: item.one_cikan, reads: item.goruntuleme_sayisi || 0,
         authors: (byAuthor.get(id) || []).map(row => String(row.yazar_id)),
@@ -117,7 +117,7 @@ export async function loadPreviewAdminDetails(role) {
     enabled('istatistik', supabase.from('ziyaretler').select('id,created_at,oturum_id,ziyaretci_id,kullanici_id').gte('created_at', start).order('id')),
     enabled('okuma', supabase.from('seri_goruntuleme_kayitlari').select('seri_id,goruntulenme_gunu').gte('goruntulenme_gunu', start.slice(0, 10)).order('goruntulenme_gunu').order('seri_id')),
     enabled('okuma', supabase.from('bolum_goruntuleme_kayitlari').select('bolum_id,goruntulenme_gunu').gte('goruntulenme_gunu', start.slice(0, 10)).order('goruntulenme_gunu').order('bolum_id')),
-    enabled('okuma', supabase.from('kullanici_bolum_okumalari').select('kullanici_id,okundu_at').gte('completion_ratio', 0.7).order('id')),
+    enabled('okuma', supabase.from('kullanici_bolum_okumalari').select('kullanici_id,bolum_id,okundu_at').gte('completion_ratio', 0.7).order('id')),
     enabled('okuma', supabase.from('okuyucu_liderlik_odulleri').select('id,donem_tipi,donem_anahtari,kullanici_id,okuma_sayisi').order('created_at', { ascending: false }).order('id')),
     enabled('unvanlar', supabase.from('unvan_tanimlari').select('id,isim,kazanma_tipi,gereken_seviye,seri_id,aktif').order('siralama').order('id')),
     enabled('unvanlar', supabase.from('kullanici_unvanlari').select('unvan_id,kullanici_id,one_cikarildi').order('unvan_id').order('kullanici_id')),

@@ -63,6 +63,7 @@ begin
   if (select count(*) from public.bolum_sayfalari where bolum_id=v_id) <> cardinality(p_pages) then
     raise exception 'PAGE_COUNT_MISMATCH';
   end if;
+  perform public.admin_sync_hero_v1(v.seri_id,v_id,coalesce((p_chapter->>'hero_slider')::boolean,false));
   return v_id;
 end;
 $$;

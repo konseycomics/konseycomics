@@ -14,9 +14,11 @@ begin
   if nullif(btrim(v.baslik),'') is null or nullif(btrim(v.slug),'') is null then
     raise exception 'INVALID_SERIES';
   end if;
+  if v.yayin_durumu is not null and v.yayin_durumu not in ('taslak','planlandi','yayinda') then raise exception 'INVALID_PUBLICATION_STATUS'; end if;
+  if v.yayin_durumu='planlandi' and (v.yayin_tarihi is null or v.yayin_tarihi<=now()) then raise exception 'INVALID_SCHEDULE'; end if;
   if p_id is null then
     insert into public.seriler (baslik,slug,ozet,tur,kategori,kategori_id,durum,kapak_url,turler,yil,one_cikan,yayin_durumu,yayin_tarihi)
-    values (v.baslik,v.slug,v.ozet,v.tur,v.kategori,v.kategori_id,v.durum,v.kapak_url,v.turler,v.yil,v.one_cikan,coalesce(v.yayin_durumu,'taslak'),case when v.yayin_durumu='yayinda' then now() end)
+    values (v.baslik,v.slug,v.ozet,v.tur,v.kategori,v.kategori_id,v.durum,v.kapak_url,v.turler,v.yil,v.one_cikan,coalesce(v.yayin_durumu,'taslak'),case when v.yayin_durumu='yayinda' then now() when v.yayin_durumu='planlandi' then v.yayin_tarihi end)
     returning id into v_id;
   else
     update public.seriler
@@ -25,6 +27,7 @@ begin
         yayin_durumu=coalesce(v.yayin_durumu,yayin_durumu),
         yayin_tarihi=case
           when v.yayin_durumu='taslak' then null
+          when v.yayin_durumu='planlandi' then v.yayin_tarihi
           when v.yayin_durumu='yayinda' and yayin_durumu is distinct from 'yayinda' then now()
           else yayin_tarihi
         end
@@ -45,6 +48,7 @@ begin
         jsonb_build_object(v_id::text,coalesce(settings.deger::jsonb -> v_id::text,'{}'::jsonb) || jsonb_build_object('arka_plan_url',p_banner)),
           guncellendi_at=now();
   end if;
+  perform public.admin_sync_hero_v1(v_id,null,coalesce((p_series->>'hero_slider')::boolean,false));
   return v_id;
 end;
 $$;

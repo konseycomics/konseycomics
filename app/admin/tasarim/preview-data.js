@@ -59,7 +59,7 @@ export async function loadPreviewData({ requireStaff = false } = {}) {
     teamProfiles: team,
     catalog: { Yazarlar: records(authors), Çizerler: records(artists), Kategoriler: records(categories), Türler: records(genres) },
     slides: (Array.isArray(values.anasayfa_hero_slider) ? values.anasayfa_hero_slider : []).map((item, index) => ({
-      id: item.id || index, title: item.baslik || 'Slayt ' + (index + 1), seriesId: item.seri_id == null ? '' : String(item.seri_id), description: item.aciklama, badge: item.badge, action: item.buton1_metin, secondary: item.buton2_metin, category: item.kategori_etiket, status: item.durum, link: item.buton1_link || '', cover: item.kapak_url, background: item.arka_plan_url, live: item.aktif !== false,
+      id: item.id || index, original: item, title: item.baslik || 'Slayt ' + (index + 1), seriesId: item.seri_id == null ? '' : String(item.seri_id), description: item.aciklama, badge: item.badge, action: item.buton1_metin, secondary: item.buton2_metin, category: item.kategori_etiket, status: item.durum, link: item.buton1_link || '', cover: item.kapak_url, background: item.arka_plan_url, live: item.aktif !== false,
     })),
     settings: {
       title: typeof values.meta_baslik === 'string' ? values.meta_baslik : '',
@@ -70,15 +70,18 @@ export async function loadPreviewData({ requireStaff = false } = {}) {
       const id = String(item.id)
       return {
         id, title: item.baslik, slug: item.slug, description: item.ozet, cover: item.kapak_url, background: values.seri_detay_vitrin?.[id]?.arka_plan_url || item.arkaplan_url,
-        status: { 'Devam Eden': 'Devam Ediyor', 'Askıya Alındı': 'Ara Verildi' }[item.durum] || item.durum || 'Devam Ediyor',
+        storedStatus:item.durum,
+        publication: item.yayin_durumu, publishedAt: item.yayin_tarihi,
+        status: item.yayin_durumu === 'taslak' ? 'Taslak' : ({ 'Devam Eden': 'Devam Ediyor', 'Askıya Alındı': 'Ara Verildi' }[item.durum] || item.durum || 'Devam Ediyor'),
         format: item.tur === 'tek' ? 'Tek Sayılık' : 'Seri', year: item.yil, category: item.kategori_id == null ? '' : String(item.kategori_id), categoryName: archiveCategory(item),
         genres: Array.isArray(item.turler) ? item.turler.map(String) : [], featured: item.one_cikan, reads: item.goruntuleme_sayisi || 0,
         authors: (byAuthor.get(id) || []).map(row => String(row.yazar_id)),
         artists: (byArtist.get(id) || []).map(row => String(row.cizer_id)),
         chapters: (bySeries.get(id) || []).map(row => ({
           id: String(row.id), remote: admin ? 'admin' : 'public', number: row.sayi, title: row.baslik, cover: row.kapak_url, reads: row.goruntuleme_sayisi || 0,
+          publication: row.yayin_durumu,
           status: isPublished(row) ? 'Yayında' : row.yayin_durumu === 'planlandi' ? 'Planlandı' : 'Taslak',
-          publishDate: localDate(row.yayin_tarihi), drive: row.drive_link, download: row.indirme_link, pdf: row.pdf_indirme_link, cbr: row.cbr_indirme_link,
+          publishDate: localDate(row.yayin_tarihi), publishedAt: row.yayin_tarihi, drive: row.drive_link, download: row.indirme_link, pdf: row.pdf_indirme_link, cbr: row.cbr_indirme_link,
           translator: crew.get(String(row.cevirmen_id)), lettering: crew.get(String(row.balonlama_id)), graphics: crew.get(String(row.grafik_id)),
         })),
       }
@@ -131,4 +134,32 @@ export async function loadPreviewForum() {
   if (!session) return null
   const response = await fetch('/api/community/moderation', { headers: { Authorization: 'Bearer ' + session.access_token } })
   return response.ok ? response.json() : null
+}
+
+function workspaceTask(row, team) {
+  return {
+    id: String(row.id), seriesId: String(row.seri_id), chapter: Number(row.bolum_no),
+    personId: String(row.sorumlu_id),
+    person: team.find(member => String(member.id) === String(row.sorumlu_id))?.isim || 'Ekip üyesi',
+    title: row.baslik, stage: row.asama, due: row.teslim_tarihi || '',
+  }
+}
+
+export async function loadWorkspaceTasks(team) {
+  const rows = await fetchAllRows(supabase.from('admin_team_tasks').select('id,seri_id,bolum_no,sorumlu_id,baslik,asama,teslim_tarihi')
+    .order('teslim_tarihi', { nullsFirst: false }).order('id'))
+  return rows.map(row => workspaceTask(row, team))
+}
+
+export async function saveWorkspaceTask(task, team) {
+  if (!task.personId) throw new Error('Bir ekip üyesi seç.')
+  const payload = {
+    seri_id: task.seriesId, bolum_no: task.chapter, sorumlu_id: task.personId,
+    baslik: task.title, asama: task.stage, teslim_tarihi: task.due || null,
+  }
+  const query = task.id ? supabase.from('admin_team_tasks').update(payload).eq('id', task.id)
+    : supabase.from('admin_team_tasks').insert(payload)
+  const { data, error } = await query.select('id,seri_id,bolum_no,sorumlu_id,baslik,asama,teslim_tarihi').single()
+  if (error) throw error
+  return workspaceTask(data, team)
 }

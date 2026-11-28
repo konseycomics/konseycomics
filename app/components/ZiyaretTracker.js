@@ -7,6 +7,7 @@ import { getOturumId, getZiyaretciId } from '../lib/visitorTracking'
 export default function ZiyaretTracker() {
   const pathname = usePathname()
   useEffect(() => {
+    if (pathname === '/admin/tasarim' || pathname.startsWith('/admin/tasarim/')) return
     if (process.env.NEXT_PUBLIC_PREVIEW_INTERACTIVE === '1' && window.location.hostname !== 'www.konseycomics.com') return
     const track = async () => {
       try {

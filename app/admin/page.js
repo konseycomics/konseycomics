@@ -118,6 +118,7 @@ export default function Admin() {
     homepage: allowed('anasayfa') && <AnaSayfaSayfasi />,
     credits: allowed('yazarcizerler') && <YazarCizerSayfasi />,
     taxonomy: allowed('kategoriler') && <><KategoriSayfasi />{allowed('turler') && <TurlerSayfasi />}</>,
+    tasks: allowed('seriler'),
     team: allowed('konsey') && <KonseySayfasi />,
     community: allowed('forum') && <><ForumModerasyonSayfasi />{allowed('planet') && <PlanetSayfasi />}</>,
     comments: allowed('yorumlar') && <YorumlarSayfasi />,

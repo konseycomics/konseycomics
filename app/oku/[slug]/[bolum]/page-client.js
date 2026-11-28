@@ -1342,7 +1342,7 @@ export default function Okuyucu({ initialData }) {
 
             {!tamEkranAktif && (
             <section className="reader-after">
-              <div className="reader-panel" ref={yorumlarRef}>
+              <div className="reader-panel" id="yorumlar" ref={yorumlarRef}>
                 <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '44px', color: '#fff', marginBottom: '12px', lineHeight: 0.95 }}>
                   Yorumlar
                 </div>

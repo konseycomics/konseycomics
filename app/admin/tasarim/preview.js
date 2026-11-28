@@ -2,12 +2,40 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { Activity, ArrowDown, ArrowUp, GripVertical, BookOpen, ChartNoAxesColumnIncreasing, CheckSquare, Clock, Images, Layers, Plus, Search, CalendarDays, Settings, MessageSquare, Award, Tag, PenLine, Share2, FileText, UserCircle, Users, X } from 'lucide-react'
 import { normalizeArchiveText } from '../../lib/seriesArchive'
 import './preview.css'
 import { Statistics, ReadingReport } from './reports'
 import { CommentsPage, UsersPage, TitlesPage, PagesPage } from './management'
-import { loadPreviewData, loadPreviewPages, loadPreviewAdminDetails, loadPreviewPublicDetails, loadPreviewForum } from './preview-data'
+import { loadPreviewData, loadPreviewPages, loadPreviewAdminDetails, loadPreviewPublicDetails, loadPreviewForum, loadWorkspaceTasks, saveWorkspaceTask } from './preview-data'
+import { supabase } from '../../lib/supabase'
+import { uploadAdminImage } from '../ui'
+
+async function requirePublishWorkspace() {
+  const { data, error } = await supabase.rpc('admin_publish_workspace_ready_v1', {}, { get: true })
+  if (error || data !== true) throw new Error('Yayın kayıt hizmeti hazır değil. Admin yetkisini ve Supabase geçişini kontrol edin.')
+}
+
+function publishError(error) {
+  return ({
+    DUPLICATE_CHAPTER: 'Bu bölüm numarası aynı seride zaten var.',
+    INVALID_SCHEDULE: 'Planlamak için ileri bir tarih ve saat seç.',
+    SERIES_NOT_PUBLISHED: 'Bölümden önce seriyi yayımla veya seri yayınıyla uyumlu bir tarih seç.',
+    INVALID_PAGES: 'En fazla 300 geçerli sayfa görseli eklenebilir.',
+  })[error?.message] || error?.message || 'Kayıt tamamlanamadı.'
+}
+
+async function notifyChapter(item, chapter, availableAt) {
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session) return false
+  const response = await fetch('/api/notifications/new-chapter', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+    body: JSON.stringify({ seriId: item.id, seriBaslik: item.title, bolumBaslik: chapter.title, bolumNo: chapter.number, availableAt }),
+  })
+  return response.ok
+}
 
 const navigationGroups = [
   ['Panel', [['home', 'Genel Bakış', Activity], ['homepage', 'Hero Slider', Images]]],
@@ -189,7 +217,7 @@ function ImageUpload({ label, images, onChange, multiple, wide }) {
     const files = Array.from(event.target.files)
     event.target.value = ''
     try {
-      const next = await Promise.all(files.map(async file => ({ name: file.name, src: await filePreview(file) })))
+      const next = await Promise.all(files.map(async file => ({ name: file.name, src: await filePreview(file), file })))
       if (next.length) onChange(multiple ? [...images, ...next] : next)
       setError('')
     } catch {
@@ -232,7 +260,7 @@ function TaskPerson({ name, avatars = {} }) {
   </span>
 }
 
-function TaskEditor({ task, series, people, onSave, onClose }) {
+function TaskEditor({ task, series, people, team, saving, onSave, onClose }) {
   const editor = useRef(null)
   const [seriesId, setSeriesId] = useState(String(task?.seriesId ?? ''))
   const [chapter, setChapter] = useState(String(task?.chapter ?? ''))
@@ -244,7 +272,8 @@ function TaskEditor({ task, series, people, onSave, onClose }) {
     setSeriesId(id)
     setChapter(String(Math.floor(Math.max(0, ...(item?.chapters || []).map(entry => Number(entry.number) || 0))) + 1))
   }
-  const assignees = [...new Set([...people, ...(task?.person ? [task.person] : [])])]
+  const assignees = team ? team.map(item => ({ id: String(item.id), name: item.isim }))
+    : optionsFor([...new Set([...people, ...(task?.person ? [task.person] : [])])])
   useEffect(() => {
     editor.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     editor.current?.querySelector('input[name="title"]')?.focus({ preventScroll: true })
@@ -262,18 +291,18 @@ function TaskEditor({ task, series, people, onSave, onClose }) {
         return
       }
       onSave({ ...task, id: task?.id ?? demoId(), title, seriesId: current.id, chapter: Number(chapter),
-        person: data.get('person'), stage: data.get('stage'), due: data.get('due') })
+        personId: team ? data.get('person') : null, person: assignees.find(item => item.id === data.get('person'))?.name, stage: data.get('stage'), due: data.get('due') })
     }}>
-      <Field name="title" label="Görev Adı" placeholder="Örn. Son 5 sayfanın balonlaması" defaultValue={task?.title} required />
+      <Field name="title" label="Görev Adı" placeholder="Örn. Son 5 sayfanın balonlaması" defaultValue={task?.title} maxLength={160} required />
       <div className="kp-task-fields">
         <Choice label="Seri" name="series" value={seriesId} onChange={suggest} options={series.map(item => ({ id: String(item.id), name: item.title }))} searchable />
         <div className="kp-task-number"><Field label="Bölüm Numarası" name="chapter" type="number" min="0.1" step="any" required value={chapter} onChange={event => setChapter(event.target.value)} />{current && chapter && <small>{linkedChapter ? 'Mevcut bölüme bağlanır' : 'Bölüm henüz eklenmedi'}</small>}</div>
-        <Choice label="Sorumlu" name="person" initial={task?.person ?? ''} options={optionsFor(assignees)} searchable />
+        <Choice label="Sorumlu" name="person" initial={(team ? task?.personId : task?.person) ?? ''} options={assignees} searchable />
         <Choice label="Aşama" name="stage" initial={task?.stage || stages[0]} options={optionsFor(stages)} />
         <Field name="due" label="Teslim Tarihi" type="date" defaultValue={task?.due} />
       </div>
       {message && <p role="alert">{message}</p>}
-      <div className="kp-controls"><button className="kp-success" type="submit">Görevi Kaydet</button><button type="button" onClick={onClose}>Vazgeç</button></div>
+      <div className="kp-controls"><button className="kp-success" type="submit" disabled={saving}>{saving ? 'Kaydediliyor…' : 'Görevi Kaydet'}</button><button type="button" disabled={saving} onClick={onClose}>Vazgeç</button></div>
     </form>
   </section>
 }
@@ -349,7 +378,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     }
     window.addEventListener('popstate', restoreEditor)
     return () => window.removeEventListener('popstate', restoreEditor)
-  }, [])
+  }, [production])
   const [chapterStatus, setChapterStatus] = useState('Taslak')
   const [chapterCover, setChapterCover] = useState([])
   const [chapterPages, setChapterPages] = useState([])
@@ -367,6 +396,8 @@ export default function DesignPreview({ production = false, sections = {}, onExi
   const [people, setPeople] = useState(members)
   const [tasks, setTasks] = useState(() => buildTaskExamples(initialSeries))
   const [taskEditor, setTaskEditor] = useState(null)
+  const [taskSource, setTaskSource] = useState('loading')
+  const [savingTask, setSavingTask] = useState(false)
   const [teamProfiles, setTeamProfiles] = useState([])
   const peopleOptions = [...new Set([...people, ...members])]
   const activeTasks = tasks.filter(task => !task.example)
@@ -419,6 +450,9 @@ export default function DesignPreview({ production = false, sections = {}, onExi
       setSlideId(data.slides[0]?.id ?? null)
       setSettings(data.settings)
       setTasks(production ? [] : buildTaskExamples(data.series))
+      if (production) loadWorkspaceTasks(data.teamProfiles).then(items => {
+        if (active) { setTasks(items); setTaskSource('ready') }
+      }).catch(() => { if (active) setTaskSource('error') })
       setSitePages(data.pages)
       const requests = data.mode === 'real'
         ? Promise.all([loadPreviewAdminDetails(data.role), loadPreviewPublicDetails(data.series)])
@@ -432,7 +466,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
   }, [production])
 
   function go(next) {
-    if (production && !['home','series'].includes(next) && !sections[next]) return
+    if (production && !['home','series'].includes(next) && !(next === 'team' ? sections.tasks : sections[next])) return
     pageRequest.current += 1
     setPage(next)
     window.scrollTo(0, 0)
@@ -445,8 +479,24 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     setForm(null)
   }
 
+  async function storeTask(draft) {
+    if (savingTask) return
+    setNotice('')
+    try {
+      let task = draft
+      if (production) {
+        setSavingTask(true)
+        task = await saveWorkspaceTask({ ...draft, id: taskEditor.task?.id }, teamProfiles)
+      }
+      setTasks(previous => taskEditor.task ? previous.map(item => item.id === task.id ? task : item) : [...previous, task])
+      setTaskEditor(null)
+      setNotice(production ? 'Görev kaydedildi.' : 'Görev önizlemede kaydedildi.')
+    } catch {
+      setNotice('Görev kaydedilemedi. Ekip ve görev izinlerini kontrol edip tekrar dene.')
+    } finally { setSavingTask(false) }
+  }
+
   function editSeries(item) {
-    if (production) { setLiveEditor({ type: 'series', id: item?.id }); return }
     setSeriesText({ title: item?.title || '', description: item?.description || '' })
     setSeriesCover(item?.cover ? [{ name: 'Mevcut kapak', src: item.cover }] : [])
     setSeriesBanner(item?.background ? [{ name: 'Mevcut banner', src: item.background }] : [])
@@ -466,7 +516,6 @@ export default function DesignPreview({ production = false, sections = {}, onExi
   }
 
   function editChapter(item, chapter) {
-    if (production) { setLiveEditor({ type: 'chapter', id: chapter?.id, seriesId: item.id }); return }
     openSeries(item.id)
     setChapterStatus(chapter?.status || 'Taslak')
     setChapterCover(chapter?.cover ? [{ name: 'Mevcut kapak', src: chapter.cover }] : [])
@@ -482,8 +531,11 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     }).catch(() => { if (request === pageRequest.current) setPageLoad('error') })
   }
 
-  function saveSeries(event) {
+  const [savingSeries, setSavingSeries] = useState(false)
+  async function saveSeries(event) {
     event.preventDefault()
+    if (savingSeries) return
+    setNotice('')
     const data = new FormData(event.currentTarget)
     const addChapter = event.nativeEvent.submitter?.value === 'chapter'
     const existing = form.item
@@ -497,19 +549,45 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     if (!item.title) { setNotice('Seri adı zorunlu.'); return }
     item.cover = seriesCover[0]?.src
     item.background = seriesBanner[0]?.src
+    if (production) {
+      setSavingSeries(true)
+      try {
+        const upload = (image,prefix) => image?.file ? uploadAdminImage(image.file,{ bucket:prefix === 'hero' ? 'site' : 'kapaklar',prefix }) : Promise.resolve(image?.src || '')
+        const slug = (item.slug?.trim() || normalizeArchiveText(item.title)).replace(/[^a-z0-9]+/gi,'-').replace(/^-+|-+$/g,'').toLowerCase()
+        if (!slug) throw new Error('Geçerli bir adres kısaltması gir.')
+        const category = catalog.Kategoriler.find(entry => entry.id === item.category)
+        await requirePublishWorkspace()
+        const cover = await upload(seriesCover[0],'seri')
+        const banner = (item.background || '') !== (existing?.background || '') ? await upload(seriesBanner[0],'hero') : null
+        const publication = item.status === 'Taslak' ? 'taslak' : item.status === 'Yayında' || !existing || existing.publication === 'taslak' ? 'yayinda' : null
+        const storedStatus = item.format === 'Tek Sayılık' ? 'Tek Sayılık' : ({'Devam Ediyor':'Devam Eden','Ara Verildi':'Askıya Alındı','Tamamlandı':'Tamamlandı'})[item.status] || existing?.storedStatus || 'Devam Eden'
+        const { data: id, error } = await supabase.rpc('admin_save_series_v1',{
+          p_id:existing?.id ?? null, p_authors:item.authors.map(yazar_id => ({yazar_id})), p_artists:item.artists.map(cizer_id => ({cizer_id})), p_banner:banner,
+          p_series:{ baslik:item.title, slug, ozet:item.description, kapak_url:cover, kategori_id:item.category || null,
+            kategori:category?.name || 'Çizgi Roman', tur:item.format === 'Tek Sayılık' ? 'tek' : 'seri', turler:item.genres,
+            yil:item.year ? Number(item.year) : null, one_cikan:item.featured,
+            durum:storedStatus, yayin_durumu:publication },
+        })
+        if (error || !id) throw new Error(error?.message || 'Seri kaydedilemedi.')
+        Object.assign(item,{id:String(id),cover,slug,categoryName:category?.name || 'Çizgi Roman',background:banner ?? existing?.background, publication:publication ?? existing?.publication, storedStatus})
+      } catch (error) { setNotice('Seri kaydedilemedi: ' + error.message); return }
+      finally { setSavingSeries(false) }
+    }
     setSeries(previous => existing ? previous.map(entry => entry.id === item.id ? item : entry) : [...previous, item])
     if (addChapter) editChapter(item)
     else openSeries(item.id)
-    setNotice('Seri önizlemede kaydedildi.')
+    setNotice(production ? 'Seri kaydedildi.' : 'Seri önizlemede kaydedildi.')
   }
 
-  function saveChapter(event) {
+  const [savingChapter, setSavingChapter] = useState(false)
+  async function saveChapter(event) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    if (pageLoad !== 'idle') return
+    if (pageLoad !== 'idle' || savingChapter) return
+    setNotice('')
     const { item, chapter } = form
     const number = Number(data.get('number'))
-    if (item.chapters.some(entry => entry.number === number && entry.id !== chapter?.id)) {
+    if (item.chapters.some(entry => Number(entry.number) === number && entry.id !== chapter?.id)) {
       setNotice('Bu bölüm numarası zaten kullanılıyor.')
       return
     }
@@ -525,15 +603,88 @@ export default function DesignPreview({ production = false, sections = {}, onExi
       translator: data.get('translator'), lettering: data.get('lettering'), graphics: data.get('graphics'),
       status: chapterStatus, cover: chapterCover[0]?.src, pages: chapterPages,
     }
+    let notification = null
+    if (production) {
+      if (item.publication === 'taslak' && chapterStatus !== 'Taslak') { setNotice('Önce seriyi yayımla. Bu bölümü şimdilik taslak olarak kaydedebilirsin.'); return }
+      if (chapterPages.length > 300) { setNotice('Bir bölüm en fazla 300 sayfa içerebilir.'); return }
+      if (!next.title?.trim()) { setNotice('Bölüm başlığı zorunlu.'); return }
+      setSavingChapter(true)
+      try {
+        await requirePublishWorkspace()
+        const publication = chapterStatus === 'Taslak' ? 'taslak' : chapterStatus === 'Planlandı' ? 'planlandi' : 'yayinda'
+        const availableAt = publishDate ? new Date(publishDate).toISOString()
+          : chapterStatus === 'Taslak' ? null : chapter?.status === 'Yayında' && chapter.publishedAt ? chapter.publishedAt : new Date().toISOString()
+        const upload = (image, prefix) => image?.file ? uploadAdminImage(image.file, { bucket:'kapaklar', prefix }) : Promise.resolve(image?.src || '')
+        const cover = await upload(chapterCover[0], 'bolum')
+        const pages = []
+        for (const image of chapterPages) pages.push(await upload(image,'sayfa'))
+        const personId = name => teamProfiles.find(person => person.isim === name)?.id ?? null
+        const { data: id, error } = await supabase.rpc('admin_save_chapter_v1', {
+          p_id: chapter?.id ?? null,
+          p_chapter: {
+            seri_id:item.id, sayi:number, baslik:next.title.trim(), kapak_url:cover,
+            drive_link:next.drive || null, indirme_link:next.download || next.pdf || null,
+            pdf_indirme_link:next.pdf || next.download || null, cbr_indirme_link:next.cbr || null,
+            cevirmen_id:personId(next.translator), balonlama_id:personId(next.lettering), grafik_id:personId(next.graphics),
+            yayin_durumu:publication, yayin_tarihi:availableAt,
+          },
+          p_pages: pages,
+        })
+        if (error || !id) throw new Error(error?.message || 'Bölüm kaydedilemedi.')
+        Object.assign(next, { id:String(id), cover, publication, publishedAt: availableAt, remote:'admin', pages:pages.map((src,i) => ({ name:'Sayfa ' + (i+1),src })) })
+        if (publication !== 'taslak' && (!chapter || chapter.status === 'Taslak')) {
+          notification = notifyChapter(item, next, availableAt).catch(() => false)
+        }
+      } catch (error) {
+        setNotice('Bölüm kaydedilemedi: ' + publishError(error))
+        return
+      } finally {
+        setSavingChapter(false)
+      }
+    }
     setSeries(previous => previous.map(entry => entry.id === item.id ? {
       ...entry, chapters: chapter ? entry.chapters.map(value => value.id === next.id ? next : value) : [...entry.chapters, next],
     } : entry))
     setForm(null)
-    setNotice('Bölüm önizlemede kaydedildi.')
+    setNotice(production ? 'Bölüm kaydedildi.' : 'Bölüm önizlemede kaydedildi.')
+    if (notification && !(await notification)) setNotice('Bölüm kaydedildi. Takipçi bildirimi gönderilemedi.')
   }
 
   function updateSlide(fields) {
     setSlides(previous => previous.map(item => item.id === slideId ? { ...item, ...fields } : item))
+  }
+
+  const [savingSlides, setSavingSlides] = useState(false)
+  async function saveSlides(event) {
+    event.preventDefault()
+    if (savingSlides) return
+    if (!production) { setSavedSlides(slides); setNotice('Slaytlar önizlemede kaydedildi.'); return }
+    setSavingSlides(true)
+    try {
+      const { data: current, error: readError } = await supabase.from('site_ayarlari').select('deger,guncellendi_at').eq('anahtar','anasayfa_hero_slider').maybeSingle()
+      if (readError) throw readError
+      const previous = savedSlides.map(item => item.original).filter(Boolean)
+      if (JSON.stringify(current?.deger ?? []) !== JSON.stringify(previous)) throw new Error('Vitrin başka bir oturumda değişti. Kaydetmeden önce paneli yenile.')
+      const values = []
+      for (const item of slides) {
+        const upload = (file, url) => file ? uploadAdminImage(file, {bucket:'site',prefix:'hero'}) : Promise.resolve(url || '')
+        values.push({
+          ...item.original, id:item.original?.id || String(item.id),
+          seri_id:item.seriesId || null, baslik:item.title, aciklama:item.description || '', badge:item.badge || '',
+          buton1_metin:item.action || '', buton1_link:item.link || '', aktif:item.live,
+          kapak_url:await upload(item.coverFile,item.cover), arka_plan_url:await upload(item.backgroundFile,item.background),
+        })
+      }
+      const payload = { anahtar:'anasayfa_hero_slider', deger:values, guncellendi_at:new Date().toISOString() }
+      const query = current
+        ? supabase.from('site_ayarlari').update(payload).eq('anahtar',payload.anahtar)[current.guncellendi_at == null ? 'is' : 'eq']('guncellendi_at',current.guncellendi_at)
+        : supabase.from('site_ayarlari').insert(payload)
+      const { error } = await query.select('anahtar').single()
+      if (error) throw error
+      const next = slides.map((item,i) => ({...item, original:values[i], cover:values[i].kapak_url, background:values[i].arka_plan_url, coverFile:null, backgroundFile:null}))
+      setSlides(next); setSavedSlides(next); setNotice('Vitrin kaydedildi.')
+    } catch (error) { setNotice('Vitrin kaydedilemedi: ' + error.message) }
+    finally { setSavingSlides(false) }
   }
 
   function moveSlide(id, offset) {
@@ -559,7 +710,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     ['Kullanıcılar', details?.profiles?.length, Users],
     ['Yorumlar', details?.comments?.length, MessageSquare],
     ['Planlananlar', pending.length, Clock],
-    ['Görevler', activeTasks.length, CheckSquare],
+    ['Görevler', production && taskSource !== 'ready' ? null : activeTasks.length, CheckSquare],
   ]
   const ui = { Field, Panel, Table, Tabs, Choice, SearchBox, Badge, matches }
   const localChange = (key, value, message) => {
@@ -612,18 +763,19 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     <aside className="kp-nav">
       <Image className="kp-logo" src="/demo/logo.png" width={532} height={175} alt="Konsey Comics" loading="eager" unoptimized />
       <nav aria-label="Yönetim menüsü">{navigationGroups.map(([group, entries]) => <div className="kp-nav-group" key={group}>
-        <small>{group}</small>{entries.filter(([key]) => !production || key === 'home' || key === 'series' || sections[key]).map(([key, label, Icon]) => <button type="button" key={key} aria-current={key === page ? 'page' : undefined} onClick={() => { setLiveEditor(null); go(key) }}><Icon size={19} />{label}</button>)}
+        <small>{group}</small>{entries.filter(([key]) => !production || key === 'home' || key === 'series' || (key === 'team' ? sections.tasks : sections[key])).map(([key, label, Icon]) => <button type="button" key={key} aria-current={key === page ? 'page' : undefined} onClick={() => { setLiveEditor(null); go(key) }}><Icon size={19} />{label}</button>)}
       </div>)}</nav>
-      <div className="kp-profile"><UserCircle size={26} />{production ? <span><a href="/">Siteye Dön</a><button type="button" onClick={onExit}>Çıkış</button></span> : <span>{connected ? 'Yerel önizleme' : 'Tasarım önizlemesi'}</span>}</div>
+      <div className="kp-profile"><UserCircle size={26} />{production ? <span><Link href="/">Siteye Dön</Link><button type="button" onClick={onExit}>Çıkış</button></span> : <span>{connected ? 'Yerel önizleme' : 'Tasarım önizlemesi'}</span>}</div>
     </aside>
     <main className="kp-main">
       {source === 'loading' && <p role="status">Admin oturumu kontrol ediliyor…</p>}
       {source === 'demo' && <p>Örnek veriler gösteriliyor. Gerçek kayıtlar için <a href="/admin">mevcut admin oturumunu</a> açıp bu ekranı yenile.</p>}
       {source === 'public' && <p>KonseyComics’in yayımlanmış kataloğu gösteriliyor. Düzenlemeler yalnızca önizlemede kalır.</p>}
       {source === 'error' && <p role="status">Gerçek kayıtlar yüklenemedi. Örnek veriler gösteriliyor. <button type="button" onClick={() => window.location.reload()}>Tekrar Dene</button></p>}
-      {production && liveEditor ? <><button type="button" onClick={() => { setLiveEditor(null); window.location.reload() }}>Panele Dön</button>{sections.editor(liveEditor)}</> : liveSection ? liveSection : fullEditor ? <>
+      {production && liveEditor ? <><button type="button" onClick={() => { setLiveEditor(null); window.location.reload() }}>Panele Dön</button>{sections.editor(liveEditor)}</> : liveSection && !['homepage', 'team'].includes(page) ? liveSection : fullEditor ? <>
         <button type="button" className="kp-link" onClick={() => setForm(null)}>← {editing ? editing.title : 'Seriler'}</button>
         <header className="kp-heading"><h1>{editorTitle}</h1></header>
+        {notice && <p role="status">{notice}</p>}
         {formType === 'series' && <form className="kp-form kp-editor" onSubmit={saveSeries}>
           <div className="kp-split equal">
             <Panel title="Seri Bilgileri">
@@ -650,7 +802,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
               </Panel>
             </div>
           </div>
-          <div className="kp-controls"><button type="submit" className="kp-primary" value="save">Kaydet</button>{!editing && <button type="submit" value="chapter">Kaydet ve İlk Bölümü Ekle</button>}</div>
+          <div className="kp-controls"><button type="submit" className="kp-primary" value="save" disabled={savingSeries}>{savingSeries ? 'Kaydediliyor…' : 'Kaydet'}</button>{!editing && <button type="submit" value="chapter" disabled={savingSeries}>Kaydet ve İlk Bölümü Ekle</button>}</div>
         </form>}
         {formType === 'chapter' && <form className="kp-form kp-editor" onSubmit={saveChapter}>
           <div className="kp-split equal">
@@ -661,6 +813,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
               <div className="kp-editor-grid">{[['translator', 'Çevirmen'], ['lettering', 'Balonlama'], ['graphics', 'Grafik']].map(([key, label]) => <Choice key={key} name={key} label={label} initial={chapter?.[key] || ''} options={[{ id: '', name: 'Seç' }, ...optionsFor(people)]} />)}</div>
             </Panel>
             <Panel title="Yayın ve Bağlantılar">
+              {production && editing.publication === 'taslak' && <p>Seri taslakta. Bölümü yayımlamadan veya planlamadan önce seriyi yayımla.</p>}
               <Choice label="Yayın Durumu" name="status" value={chapterStatus} onChange={setChapterStatus} options={[{ id: 'Taslak', name: 'Taslak Kaydet' }, { id: 'Planlandı', name: 'Planla' }, { id: 'Yayında', name: 'Şimdi Paylaş' }]} />
               {chapterStatus === 'Planlandı' && <Field label="Yayın Tarihi ve Saati" name="publishDate" type="datetime-local" defaultValue={chapter?.publishDate} required />}
               {[['drive', 'Okuma Bağlantısı'], ['download', 'İndirme Bağlantısı'], ['pdf', 'PDF Bağlantısı'], ['cbr', 'CBR Bağlantısı']].map(([key, label]) => <Field key={key} label={label} name={key} type="url" defaultValue={chapter?.[key]} />)}
@@ -671,15 +824,15 @@ export default function DesignPreview({ production = false, sections = {}, onExi
               {pageLoad === 'loading' && <p role="status">Mevcut bölüm sayfaları yükleniyor…</p>}
               {pageLoad === 'error' && <button type="button" onClick={() => editChapter(editing, chapter)}>Sayfalar yüklenemedi · Tekrar dene</button>}
           </Panel>
-          <button type="submit" className="kp-primary kp-save" disabled={pageLoad !== 'idle'}>{chapterStatus === 'Planlandı' ? 'Yayını Planla' : chapterStatus === 'Yayında' ? 'Şimdi Paylaş' : 'Taslak Kaydet'}</button>
+          <button type="submit" className="kp-primary kp-save" disabled={pageLoad !== 'idle' || savingChapter}>{savingChapter ? 'Kaydediliyor…' : chapterStatus === 'Planlandı' ? 'Yayını Planla' : chapterStatus === 'Yayında' ? 'Şimdi Paylaş' : 'Taslak Kaydet'}</button>
         </form>}
       </> : <>
       <header className="kp-heading"><h1>{current ? current.title : heading}</h1>
         {(page === 'home' || (page === 'series' && !current)) && primary('Yeni Seri', () => editSeries())}
-        {page === 'team' && primary(tab === 'Görevler' ? 'Görev Ata' : 'Üye Ekle', () => tab === 'Görevler' ? setTaskEditor({}) : setForm({ type: 'person' }))}
+        {page === 'team' && (!production || (tab === 'Görevler' && taskSource === 'ready')) && primary(tab === 'Görevler' ? 'Görev Ata' : 'Üye Ekle', () => tab === 'Görevler' ? setTaskEditor({}) : setForm({ type: 'person' }))}
       </header>
       {page === 'home' && <>
-        <div className="kp-metrics kp-home-metrics">{metrics.filter(([label]) => !production || label !== 'Görevler').map(([label, number, Icon], i) => <div className="kp-metric" key={label}><i className={'metric-' + i}><Icon size={26} /></i><div>{label}<strong>{number == null ? '—' : number.toLocaleString('tr-TR')}</strong></div></div>)}</div>
+        <div className="kp-metrics kp-home-metrics">{metrics.map(([label, number, Icon], i) => <div className="kp-metric" key={label}><i className={'metric-' + i}><Icon size={26} /></i><div>{label}<strong>{number == null ? '—' : number.toLocaleString('tr-TR')}</strong></div></div>)}</div>
         <div className="kp-split">
           <Panel title="Planlananlar"><Table headers={['Kapak', 'Seri Adı', 'Bölüm', 'Durum', 'Planlanan Yayın']} rows={pending.map(({ item, chapter }) => ({ id: item.id + ':' + chapter.id, cells: [
             <div key="cover" className="kp-thumb"><Picture src={item.cover} /></div>,
@@ -689,7 +842,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
           {(!production || sections.homepage) && <Panel title="Hero Slider">{homepageSlide ? <SiteHero item={homepageSlide} /> : <p>Yayında slayt yok.</p>}<button className="kp-primary kp-wide" type="button" onClick={() => go('homepage')}><Images size={17} /> Slider’ı Düzenle</button></Panel>}
         </div>
         <div className="kp-split equal">
-          <Panel title="Ekip ve İş Takibi">{production ? <p>Görev atama henüz bağlı değil.</p> : <Table headers={['İş', 'Sorumlu', 'Aşama']} rows={activeTasks.slice(0, 3).map(task => ({ id: task.id, cells: [series.find(item => item.id === task.seriesId)?.title + ' · Bölüm ' + task.chapter, task.person, <Badge key="stage" value={task.stage} />] }))} />}</Panel>
+          <Panel title="Ekip ve İş Takibi">{production && taskSource !== 'ready' ? <p>Görevler yüklenemedi.</p> : <Table headers={['İş', 'Sorumlu', 'Aşama']} rows={activeTasks.slice(0, 3).map(task => ({ id: task.id, cells: [series.find(item => item.id === task.seriesId)?.title + ' · Bölüm ' + task.chapter, task.person, <Badge key="stage" value={task.stage} />] }))} />}</Panel>
           <Panel title="Son Hareketler">{connected ? <p>İşlem geçmişi bağlı değil.</p> : <ul className="kp-activity"><li>Kerem, Kayıp Yemin için yayın planı oluşturdu.<small>Bugün, 14.26</small></li><li>Kerem, Çelik Ufuk bölümünün durumunu güncelledi.<small>Bugün, 13.13</small></li><li>Kerem, ana sayfa slider’ını düzenledi.<small>Bugün, 12.07</small></li></ul>}</Panel>
         </div>
       </>}
@@ -713,7 +866,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
               setSlideId(id)
             }}><Plus size={18} /> Slayt Ekle</button>
           </section>
-          {slide && <form className="kp-panel kp-form kp-slider-edit" onSubmit={event => { event.preventDefault(); setSavedSlides(slides); setNotice('Slider önizlemede kaydedildi.') }}><h2>Seçili Slaytı Düzenle</h2>
+          {slide && <form className="kp-panel kp-form kp-slider-edit" onSubmit={saveSlides}><h2>Seçili Slaytı Düzenle</h2>
             <Choice label="Seri Seç" value={String(slide.seriesId || '')} options={series.map(item => ({ id: String(item.id), name: item.title }))} onChange={selectSlideSeries} searchable />
             <Field label="Başlık" value={slide.title || ''} onChange={event => updateSlide({ title: event.target.value })} required />
             <label>Açıklama<textarea value={slide.description || ''} rows="3" onChange={event => updateSlide({ description: event.target.value })} /></label>
@@ -722,10 +875,10 @@ export default function DesignPreview({ production = false, sections = {}, onExi
               <Field label="Düğme Metni" value={slide.action || ''} onChange={event => updateSlide({ action: event.target.value })} />
             </div>
             <Field label="Bağlantı" value={slide.link || ''} onChange={event => updateSlide({ link: event.target.value })} />
-            <ImageUpload label="Slayt Kapağını Değiştir" images={slide.cover ? [{ name: 'Kapak', src: slide.cover }] : []} onChange={images => updateSlide({ cover: images[0]?.src })} />
-            <ImageUpload label="Slayt Bannerını Değiştir" images={slide.background ? [{ name: 'Banner', src: slide.background }] : []} onChange={images => updateSlide({ background: images[0]?.src })} wide />
+            <ImageUpload label="Slayt Kapağını Değiştir" images={slide.cover ? [{ name: 'Kapak', src: slide.cover, file:slide.coverFile }] : []} onChange={images => updateSlide({ cover: images[0]?.src,coverFile:images[0]?.file })} />
+            <ImageUpload label="Slayt Bannerını Değiştir" images={slide.background ? [{ name: 'Banner', src: slide.background, file:slide.backgroundFile }] : []} onChange={images => updateSlide({ background: images[0]?.src,backgroundFile:images[0]?.file })} wide />
             <label className="kp-check"><input type="checkbox" checked={slide.live} onChange={event => updateSlide({ live: event.target.checked })} /> Yayında</label>
-            <button type="submit" className="kp-success kp-slider-button">Kaydet</button>
+            <button type="submit" className="kp-success kp-slider-button" disabled={savingSlides}>{savingSlides ? 'Kaydediliyor…' : 'Kaydet'}</button>
           </form>}
         </div>
       </>}
@@ -769,14 +922,11 @@ export default function DesignPreview({ production = false, sections = {}, onExi
           <div className="kp-library">{current.chapters.filter(chapter => matches('Bölüm ' + chapter.number, query) && (status === 'Tümü' || chapter.status === status)).sort((a, b) => sort === 'Yeni → Eski' ? b.number - a.number : a.number - b.number).map(chapter => <article className="kp-card" key={chapter.id}><Picture src={chapter.cover || current.cover} /><strong>Bölüm {chapter.number}</strong>{chapter.title && <small>{chapter.title}</small>}<Badge value={chapter.status} /><button type="button" onClick={() => editChapter(current, chapter)}>Düzenle</button></article>)}</div>
       </>}
       {page === 'team' && <>
-        <Tabs values={['Görevler', 'Ekip Üyeleri']} value={tab} onChange={value => { setTab(value); setTaskEditor(null) }} />
+        <Tabs values={!production || sections.team ? ['Görevler', 'Ekip Üyeleri'] : ['Görevler']} value={tab} onChange={value => { setTab(value); setTaskEditor(null) }} />
         {tab === 'Görevler' ? <>
+          {production && taskSource !== 'ready' && <p role="status">{taskSource === 'loading' ? 'Görevler yükleniyor…' : 'Görev tablosuna erişilemiyor. Supabase geçişini kontrol edin.'}</p>}
           {taskEditor && <TaskEditor key={taskEditor.task?.id ?? 'new'} task={taskEditor.task} series={series}
-            people={peopleOptions} onClose={() => setTaskEditor(null)} onSave={task => {
-              setTasks(previous => taskEditor.task ? previous.map(item => item.id === task.id ? task : item) : [...previous, task])
-              setTaskEditor(null)
-              setNotice('Görev önizlemede kaydedildi.')
-            }} />}
+            people={peopleOptions} team={production ? teamProfiles : null} saving={savingTask} onClose={() => setTaskEditor(null)} onSave={storeTask} />}
           {tasks.some(task => task.example) && <p>Örnek kartlar gerçek seri kapaklarını kullanır. Görevler ve atamalar örnektir.</p>}
           <div className="kp-board">{stages.map((stage, index) => {
             const items = tasks.filter(task => task.stage === stage)
@@ -802,7 +952,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
               {!items.length && <p>Bu aşamada görev yok.</p>}
             </section>
           })}</div>
-        </> : <Panel title="Ekip Üyeleri"><Table headers={['Üye', 'Açık Görev']} rows={peopleOptions.map(person => ({ id: person, cells: [<TaskPerson key="person" name={person} avatars={avatars} />, activeTasks.filter(task => task.person === person).length] }))} /></Panel>}
+        </> : production ? sections.team : <Panel title="Ekip Üyeleri"><Table headers={['Üye', 'Açık Görev']} rows={peopleOptions.map(person => ({ id: person, cells: [<TaskPerson key="person" name={person} avatars={avatars} />, activeTasks.filter(task => task.person === person).length] }))} /></Panel>}
       </>}
       {page === 'community' && <>
         <Tabs values={['Konular', 'Bildirimler', 'İşlem Geçmişi']} value={forumTab} onChange={setForumTab} />

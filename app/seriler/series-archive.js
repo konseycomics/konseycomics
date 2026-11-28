@@ -8,17 +8,11 @@ import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import { publicBrowser } from '../lib/publicBrowser'
 import { loadLiveCatalog } from '../lib/liveCatalog'
-import { ARCHIVE_FORMATS, archiveCategory, archiveFormat, archiveFilters, filterArchive } from '../lib/seriesArchive'
+import { ARCHIVE_CATEGORIES, ARCHIVE_FORMATS, archiveCategory, archiveFormat, archiveFilters, filterArchive } from '../lib/seriesArchive'
 import { isRecentlyAddedSeries } from '../lib/seriesBadges'
 import './series-archive.css'
 
 const PAGE_SIZE = 24
-const CATEGORY_CHOICES = [
-  { name: 'Marvel', logo: '/brands/marvel.png' },
-  { name: 'DC', logo: '/brands/dc.png' },
-  { name: 'Bağımsız', logo: '/brands/independent.png' },
-  { name: 'Yerli Eserler', logo: '/brands/local.png' },
-]
 const SORT_ICONS = { yeni: Clock3, okunan: TrendingUp, populer: Star, degerlendirilen: MessageSquare }
 const countFormatter = new Intl.NumberFormat('tr-TR')
 
@@ -133,7 +127,7 @@ export default function SeriesArchive({ initialData }) {
   return <><Navbar /><main className="archive-page site-shell">
     <header className="archive-heading"><h1>Seriler</h1></header>
     <div className="archive-tabs" aria-label="Eser biçimi">{ARCHIVE_FORMATS.map(item => <button key={item.value} aria-pressed={filters.format === item.value} onClick={() => update({ format: item.value })}>{item.label}<span>{loading ? '–' : data.series.filter(series => !item.value || archiveFormat(series) === item.value).length}</span></button>)}</div>
-    <div className="archive-categories" aria-label="Evren ve kategori">{CATEGORY_CHOICES.map(item => {
+    <div className="archive-categories" aria-label="Evren ve kategori">{ARCHIVE_CATEGORIES.map(item => {
       const selected = filters.category === item.name
       return <button key={item.name} className="archive-category-choice" aria-pressed={selected} aria-label={item.name} onClick={() => update({ kategori: selected ? '' : item.name })}>
         <span className="archive-category-symbol"><Image src={item.logo} alt="" width={160} height={90} /></span>

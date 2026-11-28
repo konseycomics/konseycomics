@@ -15,6 +15,14 @@ export default function YorumSistemi({ bolumId, seriId }) {
   const [loading, setLoading] = useState(true)
   const [begeniler, setBegeniler] = useState({})
   const [acilanUnvanlar, setAcilanUnvanlar] = useState([])
+  useEffect(() => {
+    if (loading) return
+    const comment = new URLSearchParams(window.location.search).get('yorum')
+    if (!comment) return
+    const frame = requestAnimationFrame(() => document.getElementById('yorum-' + comment)?.scrollIntoView({ block: 'center' }))
+    return () => cancelAnimationFrame(frame)
+  }, [loading])
+
   const seriModu = !bolumId && !!seriId
   const baslik = seriModu ? 'Seri Yorumlari' : 'Yorumlar'
   const placeholder = seriModu ? 'Bu seri hakkında ne düşünüyorsun?' : 'Bu bölüm hakkında ne düşünüyorsun?'
@@ -186,7 +194,7 @@ export default function YorumSistemi({ bolumId, seriId }) {
     const guncellemeVar = yorum.updated_at && yorum.created_at && new Date(yorum.updated_at).getTime() - new Date(yorum.created_at).getTime() > 1000
 
     return (
-      <div style={{ marginLeft: girintili ? '40px' : 0, borderLeft: girintili ? '2px solid var(--border)' : 'none', paddingLeft: girintili ? '16px' : 0 }}>
+      <div id={'yorum-' + yorum.id} style={{ marginLeft: girintili ? '40px' : 0, borderLeft: girintili ? '2px solid var(--border)' : 'none', paddingLeft: girintili ? '16px' : 0 }}>
         <div style={{ display: 'flex', gap: '12px', marginBottom: '12px' }}>
           {/* Avatar */}
           <Link href={`/profil/${yorum.profiller?.kullanici_adi}`} style={{ flexShrink: 0 }}>
@@ -307,7 +315,7 @@ export default function YorumSistemi({ bolumId, seriId }) {
   }
 
   return (
-    <div style={{ marginTop: '32px', borderTop: '1px solid var(--border)', paddingTop: '24px' }}>
+    <div id={seriModu ? 'yorumlar' : undefined} style={{ marginTop: '32px', borderTop: '1px solid var(--border)', paddingTop: '24px' }}>
       {acilanUnvanlar.length > 0 && (
         <div style={{ display: 'grid', gap: '10px', marginBottom: '18px' }}>
           {acilanUnvanlar.map((unvan) => (

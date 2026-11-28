@@ -1,3 +1,10 @@
+export const ARCHIVE_CATEGORIES = [
+  { name: 'Marvel', logo: '/brands/marvel.png' },
+  { name: 'DC', logo: '/brands/dc.png' },
+  { name: 'Bağımsız', logo: '/brands/independent.png' },
+  { name: 'Yerli Eserler', logo: '/brands/local.png' },
+]
+
 export const ARCHIVE_FORMATS = [{ value: '', label: 'Tümü' }, { value: 'seri', label: 'Seriler' }, { value: 'tek', label: 'Tek Sayılıklar' }]
 export const ARCHIVE_SORTS = [{ value: 'yeni', label: 'Son Eklenen' }, { value: 'az', label: 'A–Z' }, { value: 'okunan', label: 'En Çok Okunan' }, { value: 'populer', label: 'En Yüksek Puan' }, { value: 'degerlendirilen', label: 'En Çok Değerlendirilen' }]
 

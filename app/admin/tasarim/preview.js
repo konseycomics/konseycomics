@@ -473,7 +473,6 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     if (production && !['home','series'].includes(next) && !(next === 'team' ? sections.tasks : sections[next])) return
     pageRequest.current += 1
     setPage(next)
-    setAdvanced(false)
     window.scrollTo(0, 0)
     setCatalogEditor(null)
     setTaskEditor(null)
@@ -718,11 +717,34 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     ['Görevler', production && taskSource !== 'ready' ? null : activeTasks.length, CheckSquare],
   ]
   const ui = { Field, Panel, Table, Tabs, Choice, SearchBox, Badge, matches }
-  const [advanced, setAdvanced] = useState(false)
   const [writing, setWriting] = useState(false)
   const writeLock = useRef(false)
-  const legacySection = production && (page === 'series' ? sections.publish : sections[page])
-  const advancedAvailable = legacySection && ['series', 'credits', 'taxonomy', 'team', 'community', 'pages', 'settings'].includes(page)
+  const [identity, setIdentity] = useState(null)
+  const [activity, setActivity] = useState([])
+  useEffect(() => {
+    if (!production) return
+    let active = true
+    async function load() {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+      const { data } = await supabase.from('profiller').select('kullanici_adi,avatar_url').eq('id', user.id).single()
+      if (active) setIdentity(data)
+      const [seriesRows, chapterRows, settingsRows] = await Promise.all([
+        supabase.from('seriler').select('id,baslik,created_at').order('created_at', { ascending: false }).limit(5),
+        supabase.from('bolumler').select('id,baslik,sayi,created_at').order('created_at', { ascending: false }).limit(5),
+        supabase.from('site_ayarlari').select('anahtar,guncellendi_at').order('guncellendi_at', { ascending: false }).limit(5),
+      ])
+      const rows = [
+        ...(seriesRows.data || []).map(row => ({ id:'s'+row.id, text:row.baslik + ' serisi eklendi.', date:row.created_at })),
+        ...(chapterRows.data || []).map(row => ({ id:'b'+row.id, text:row.baslik + ' · Bölüm ' + row.sayi + ' eklendi.', date:row.created_at })),
+        ...(settingsRows.data || []).map(row => ({ id:'a'+row.anahtar, text:({anasayfa_hero_slider:'Hero Slider',sosyal_medya:'Sosyal medya',meta_baslik:'SEO başlığı',meta_aciklama:'SEO açıklaması',seri_detay_vitrin:'Seri bannerları'})[row.anahtar] || 'Site ayarı', date:row.guncellendi_at })),
+      ].filter(row => row.date).sort((a,b) => Date.parse(b.date)-Date.parse(a.date)).slice(0,6)
+      if (active) setActivity(rows)
+    }
+    load()
+    const timer = setInterval(load, 60000)
+    return () => { active = false; clearInterval(timer) }
+  }, [production])
 
   async function runWrite(action) {
     if (writeLock.current) return false
@@ -835,17 +857,19 @@ export default function DesignPreview({ production = false, sections = {}, onExi
       <nav aria-label="Yönetim menüsü">{navigationGroups.map(([group, entries]) => <div className="kp-nav-group" key={group}>
         <small>{group}</small>{entries.filter(([key]) => !production || key === 'home' || key === 'series' || (key === 'team' ? sections.tasks : sections[key])).map(([key, label, Icon]) => <button type="button" key={key} aria-current={key === page ? 'page' : undefined} onClick={() => go(key)}><Icon size={19} />{label}</button>)}
       </div>)}</nav>
-      <div className="kp-profile"><UserCircle size={26} />{production ? <span><Link href="/">Siteye Dön</Link><button type="button" onClick={onExit}>Çıkış</button></span> : <span>{connected ? 'Yerel önizleme' : 'Tasarım önizlemesi'}</span>}</div>
+      <div className="kp-profile kp-profile-account">
+        <div className="kp-profile-identity">{identity?.avatar_url ? <Image src={identity.avatar_url} width={36} height={36} alt="" unoptimized /> : <UserCircle size={36} />}
+          <strong>{identity?.kullanici_adi || (production ? 'Yönetici' : 'Yerel önizleme')}</strong>
+        </div>
+        {production && <div className="kp-profile-actions"><Link className="kp-action-link" href="/">Siteye Dön</Link><button type="button" className="kp-danger" onClick={onExit}>Çıkış</button></div>}
+      </div>
     </aside>
     <main className="kp-main">
       {source === 'loading' && <p role="status">Admin oturumu kontrol ediliyor…</p>}
       {source === 'demo' && <p>Örnek veriler gösteriliyor. Gerçek kayıtlar için <a href="/admin">mevcut admin oturumunu</a> açıp bu ekranı yenile.</p>}
       {source === 'public' && <p>KonseyComics’in yayımlanmış kataloğu gösteriliyor. Düzenlemeler yalnızca önizlemede kalır.</p>}
       {source === 'error' && <p role="status">Gerçek kayıtlar yüklenemedi. Örnek veriler gösteriliyor. <button type="button" onClick={() => window.location.reload()}>Tekrar Dene</button></p>}
-      {advanced && advancedAvailable ? <>
-        <button type="button" className="kp-link" onClick={() => { setAdvanced(false); if (['series', 'credits', 'taxonomy', 'team', 'community', 'pages', 'settings'].includes(page)) window.location.reload() }}>← Panele Dön</button>
-        {legacySection}
-      </> : fullEditor ? <>
+      {fullEditor ? <>
         <button type="button" className="kp-link" onClick={() => setForm(null)}>← {editing ? editing.title : 'Seriler'}</button>
         <header className="kp-heading"><h1>{editorTitle}</h1></header>
         {notice && <p role="status">{notice}</p>}
@@ -901,7 +925,6 @@ export default function DesignPreview({ production = false, sections = {}, onExi
         </form>}
       </> : <>
       <header className="kp-heading"><h1>{current ? current.title : heading}</h1>
-        {advancedAvailable && <button type="button" onClick={() => setAdvanced(true)}>{page === 'series' ? 'Hızlı Sayı Yükle' : 'Diğer İşlemler'}</button>}
         {(page === 'home' || (page === 'series' && !current)) && primary('Yeni Seri', () => editSeries())}
         {page === 'team' && (!production || (tab === 'Görevler' && taskSource === 'ready')) && primary(tab === 'Görevler' ? 'Görev Ata' : 'Üye Ekle', () => tab === 'Görevler' ? setTaskEditor({}) : setForm({ type: 'person' }))}
       </header>
@@ -917,7 +940,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
         </div>
         <div className="kp-split equal">
           <Panel title="Ekip ve İş Takibi">{production && taskSource !== 'ready' ? <p>Görevler yüklenemedi.</p> : <Table headers={['İş', 'Sorumlu', 'Aşama']} rows={activeTasks.slice(0, 3).map(task => ({ id: task.id, cells: [series.find(item => item.id === task.seriesId)?.title + ' · Bölüm ' + task.chapter, task.person, <Badge key="stage" value={task.stage} />] }))} />}</Panel>
-          <Panel title="Son Hareketler">{connected ? <p>İşlem geçmişi bağlı değil.</p> : <ul className="kp-activity"><li>Kerem, Kayıp Yemin için yayın planı oluşturdu.<small>Bugün, 14.26</small></li><li>Kerem, Çelik Ufuk bölümünün durumunu güncelledi.<small>Bugün, 13.13</small></li><li>Kerem, ana sayfa slider’ını düzenledi.<small>Bugün, 12.07</small></li></ul>}</Panel>
+          <Panel title="Son Hareketler"><ul className="kp-activity">{activity.map(row => <li key={row.id}>{row.text}<small>{new Date(row.date).toLocaleString('tr-TR')}</small></li>)}</ul>{!activity.length && <p>Henüz hareket bulunamadı.</p>}</Panel>
         </div>
       </>}
       {page === 'homepage' && <>

@@ -1,0 +1,134 @@
+import { archiveCategory } from '../../lib/seriesArchive'
+import { publicBrowser } from '../../lib/publicBrowser'
+import { supabase } from '../../lib/supabase'
+import { canManageSection, canUseStaffPrivileges } from '../../lib/roles'
+import { fetchAllRows, isPublished } from '../../lib/seoRules'
+
+
+function group(rows, key) {
+  return Map.groupBy(rows, row => String(row[key]))
+}
+
+function localDate(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+}
+
+export async function loadPreviewData({ requireStaff = false } = {}) {
+  let profile
+  const { data: { session } } = await supabase.auth.getSession()
+  if (session) {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (user) {
+      const { data } = await supabase.from('profiller').select('rol, askiya_alindi').eq('id', user.id).single()
+      profile = data
+    }
+  }
+  const admin = canUseStaffPrivileges(profile) && canManageSection(profile.rol, 'seriler')
+  if (requireStaff && !admin) throw new Error('Yönetim yetkisi doğrulanamadı.')
+  const db = admin ? supabase : publicBrowser
+  const rows = (table, fields, order = 'id') => fetchAllRows(db.from(table).select(fields).order(order).order('id'))
+  const siteSettings = admin && canManageSection(profile.rol, 'anasayfa')
+    ? db.from('site_ayarlari').select('anahtar,deger').order('anahtar')
+    : db.from('site_ayarlari').select('anahtar,deger').in('anahtar', ['anasayfa_hero_slider', 'seri_detay_vitrin', 'sosyal_medya']).order('anahtar')
+  const [series, chapters, authors, artists, categories, genres, credits, artwork, team, settings] = await Promise.all([
+    rows('seriler', 'id,baslik,slug,ozet,kapak_url,arkaplan_url,durum,tur,yil,kategori_id,turler,one_cikan,goruntuleme_sayisi,yayin_durumu,yayin_tarihi,kategori,kategoriler(isim)', 'baslik'),
+    rows('bolumler', 'id,seri_id,sayi,baslik,kapak_url,yayin_durumu,yayin_tarihi,drive_link,indirme_link,pdf_indirme_link,cbr_indirme_link,cevirmen_id,balonlama_id,grafik_id,goruntuleme_sayisi'),
+    rows('yazarlar', 'id,isim,biyografi,fotograf_url', 'isim'),
+    rows('cizerler', 'id,isim,biyografi,fotograf_url', 'isim'),
+    rows('kategoriler', 'id,isim,resim_url', 'isim'),
+    rows('turler', 'id,isim,resim_url', 'isim'),
+    fetchAllRows(db.from('seri_yazarlar').select('seri_id,yazar_id').order('seri_id').order('yazar_id')),
+    fetchAllRows(db.from('seri_cizerler').select('seri_id,cizer_id').order('seri_id').order('cizer_id')),
+    rows('ekip', 'id,isim,avatar_url,profil_id', 'isim').catch(() => []),
+    fetchAllRows(siteSettings).catch(() => []),
+  ])
+  const bySeries = group(admin ? chapters : chapters.filter(row => isPublished(row)), 'seri_id')
+  const byAuthor = group(credits, 'seri_id')
+  const byArtist = group(artwork, 'seri_id')
+  const crew = new Map(team.map(item => [String(item.id), item.isim]))
+  const values = Object.fromEntries(settings.map(item => [item.anahtar, item.deger]))
+  const records = items => items.map(item => ({ id: String(item.id), name: item.isim, description: item.biyografi, cover: item.fotograf_url || item.resim_url }))
+  return {
+    mode: admin ? 'real' : 'public',
+    role: profile?.rol,
+    pages: Object.entries(values).filter(([key, value]) => key.startsWith('sayfa_') && value?.baslik).map(([key, value]) => ({ id: key, ...value })),
+    members: admin ? team.map(item => item.isim) : [],
+    teamProfiles: team,
+    catalog: { Yazarlar: records(authors), Çizerler: records(artists), Kategoriler: records(categories), Türler: records(genres) },
+    slides: (Array.isArray(values.anasayfa_hero_slider) ? values.anasayfa_hero_slider : []).map((item, index) => ({
+      id: item.id || index, title: item.baslik || 'Slayt ' + (index + 1), seriesId: item.seri_id == null ? '' : String(item.seri_id), description: item.aciklama, badge: item.badge, action: item.buton1_metin, secondary: item.buton2_metin, category: item.kategori_etiket, status: item.durum, link: item.buton1_link || '', cover: item.kapak_url, background: item.arka_plan_url, live: item.aktif !== false,
+    })),
+    settings: {
+      title: typeof values.meta_baslik === 'string' ? values.meta_baslik : '',
+      description: typeof values.meta_aciklama === 'string' ? values.meta_aciklama : '',
+      instagram: '', discord: '', twitter: '', youtube: '', facebook: '', ...(values.sosyal_medya || {}),
+    },
+    series: series.filter(item => admin || isPublished(item)).map(item => {
+      const id = String(item.id)
+      return {
+        id, title: item.baslik, slug: item.slug, description: item.ozet, cover: item.kapak_url, background: values.seri_detay_vitrin?.[id]?.arka_plan_url || item.arkaplan_url,
+        status: { 'Devam Eden': 'Devam Ediyor', 'Askıya Alındı': 'Ara Verildi' }[item.durum] || item.durum || 'Devam Ediyor',
+        format: item.tur === 'tek' ? 'Tek Sayılık' : 'Seri', year: item.yil, category: item.kategori_id == null ? '' : String(item.kategori_id), categoryName: archiveCategory(item),
+        genres: Array.isArray(item.turler) ? item.turler.map(String) : [], featured: item.one_cikan, reads: item.goruntuleme_sayisi || 0,
+        authors: (byAuthor.get(id) || []).map(row => String(row.yazar_id)),
+        artists: (byArtist.get(id) || []).map(row => String(row.cizer_id)),
+        chapters: (bySeries.get(id) || []).map(row => ({
+          id: String(row.id), remote: admin ? 'admin' : 'public', number: row.sayi, title: row.baslik, cover: row.kapak_url, reads: row.goruntuleme_sayisi || 0,
+          status: isPublished(row) ? 'Yayında' : row.yayin_durumu === 'planlandi' ? 'Planlandı' : 'Taslak',
+          publishDate: localDate(row.yayin_tarihi), drive: row.drive_link, download: row.indirme_link, pdf: row.pdf_indirme_link, cbr: row.cbr_indirme_link,
+          translator: crew.get(String(row.cevirmen_id)), lettering: crew.get(String(row.balonlama_id)), graphics: crew.get(String(row.grafik_id)),
+        })),
+      }
+    }),
+  }
+}
+
+export async function loadPreviewPages(chapterId, mode) {
+  const db = mode === 'admin' ? supabase : publicBrowser
+  const pages = await fetchAllRows(db.from('bolum_sayfalari').select('sira,gorsel_url').eq('bolum_id', chapterId).order('sira'))
+  return pages.map((page, index) => ({ name: 'Sayfa ' + (index + 1), src: page.gorsel_url }))
+}
+
+export async function loadPreviewAdminDetails(role) {
+  const enabled = (section, query) => canManageSection(role, section)
+    ? fetchAllRows(query).catch(() => null)
+    : Promise.resolve(null)
+  const start = new Date(Date.now() - 31 * 86400000).toISOString()
+  const [profiles, comments, visits, seriesViews, chapterViews, readerEvents, winners, titles, unlocks] = await Promise.all([
+    enabled('kullanicilar', supabase.from('profiller').select('id,kullanici_adi,avatar_url,rol,askiya_alindi,created_at').order('id')),
+    enabled('yorumlar', supabase.from('yorumlar').select('id,kullanici_id,seri_id,bolum_id,ust_yorum_id,icerik,created_at').eq('silindi', false).order('created_at', { ascending: false }).order('id')),
+    enabled('istatistik', supabase.from('ziyaretler').select('id,created_at,oturum_id,ziyaretci_id,kullanici_id').gte('created_at', start).order('id')),
+    enabled('okuma', supabase.from('seri_goruntuleme_kayitlari').select('seri_id,goruntulenme_gunu').gte('goruntulenme_gunu', start.slice(0, 10)).order('goruntulenme_gunu').order('seri_id')),
+    enabled('okuma', supabase.from('bolum_goruntuleme_kayitlari').select('bolum_id,goruntulenme_gunu').gte('goruntulenme_gunu', start.slice(0, 10)).order('goruntulenme_gunu').order('bolum_id')),
+    enabled('okuma', supabase.from('kullanici_bolum_okumalari').select('kullanici_id,okundu_at').gte('completion_ratio', 0.7).order('id')),
+    enabled('okuma', supabase.from('okuyucu_liderlik_odulleri').select('id,donem_tipi,donem_anahtari,kullanici_id,okuma_sayisi').order('created_at', { ascending: false }).order('id')),
+    enabled('unvanlar', supabase.from('unvan_tanimlari').select('id,isim,kazanma_tipi,gereken_seviye,seri_id,aktif').order('siralama').order('id')),
+    enabled('unvanlar', supabase.from('kullanici_unvanlari').select('unvan_id,kullanici_id,one_cikarildi').order('unvan_id').order('kullanici_id')),
+  ])
+  return { profiles, comments, visits, seriesViews, chapterViews, readerEvents, winners, titles, unlocks }
+}
+
+export async function loadPreviewPublicDetails(series) {
+  const visibleSeries = new Set(series.map(item => String(item.id)))
+  const visibleChapters = new Set(series.flatMap(item => item.chapters.map(chapter => String(chapter.id))))
+  const [comments, profiles, titles] = await Promise.all([
+    fetchAllRows(publicBrowser.from('yorumlar').select('id,kullanici_id,seri_id,bolum_id,ust_yorum_id,icerik,created_at').eq('silindi', false).order('created_at', { ascending: false }).order('id')).catch(() => null),
+    fetchAllRows(publicBrowser.from('public_profiller').select('id,kullanici_adi,avatar_url').order('id')).catch(() => []),
+    fetchAllRows(publicBrowser.from('unvan_tanimlari').select('id,isim,kazanma_tipi,gereken_seviye,seri_id,aktif').eq('aktif', true).order('siralama').order('id')).catch(() => null),
+  ])
+  return {
+    comments: comments?.filter(row => visibleSeries.has(String(row.seri_id)) && (!row.bolum_id || visibleChapters.has(String(row.bolum_id)))),
+    publicProfiles: profiles,
+    titles,
+  }
+}
+
+export async function loadPreviewForum() {
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session) return null
+  const response = await fetch('/api/community/moderation', { headers: { Authorization: 'Bearer ' + session.access_token } })
+  return response.ok ? response.json() : null
+}

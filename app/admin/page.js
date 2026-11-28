@@ -14,7 +14,8 @@ import { saveSeriesTitle, validateSeriesTitle } from '../lib/seriesTitle'
 import { canManageSection, canUseStaffPrivileges, isFounder } from '../lib/roles'
 import PreviewRefreshControl from '../../cloudflare/free-preview/refresh-control'
 import './editorial.css'
-import { AdminHome, AdminNavigation } from './workspace'
+import { LibraryStatus } from './workspace'
+import DesignPreview from './tasarim/preview'
 
 function BarChart({ data, renk = '#111', yukseklik = 160 }) {
   if (!data || data.length === 0) return <div style={{ color: '#aaa', fontSize: '13px', padding: '20px 0' }}>Veri yok</div>
@@ -80,8 +81,6 @@ export default function Admin() {
   const [giris, setGiris] = useState(false)
   const [rol, setRol] = useState('okuyucu')
   const [yukleniyor, setYukleniyor] = useState(true)
-  const [aktif, setAktif] = useState('panel')
-  const [userId, setUserId] = useState(null)
   const router = useRouter()
 
   useEffect(() => {
@@ -94,7 +93,6 @@ export default function Admin() {
       const { data: profil } = await supabase.from('profiller').select('rol, askiya_alindi').eq('id', session.user.id).single()
       if (canUseStaffPrivileges(profil)) {
         setRol(profil.rol)
-        setUserId(session.user.id)
         setGiris(true)
         if (isFounder(profil.rol)) fetch('/api/leaderboard/sync', {
           method: 'POST',
@@ -114,59 +112,32 @@ export default function Admin() {
 
   if (!giris) return null
 
-  const menu = [
-    { title: 'Genel Bakış', items: [{ key: 'istatistik', label: 'İstatistikler' }, { key: 'okuma', label: 'Okuma Sayıları' }] },
-    { title: 'Icerik', items: [
-      { key: 'yayin', label: 'Sayı Yükle' },
-      { key: 'seriler', label: 'Seriler', icon: '◫' },
-      { key: 'bolumler', label: 'Bölümler' },
-      { key: 'kategoriler', label: 'Kategoriler', icon: '▣' },
-      { key: 'turler', label: 'Türler' },
-      { key: 'yazarcizerler', label: 'Yazarlar ve Çizerler' },
-    ] },
-    { title: 'Topluluk', items: [
-      { key: 'forum', label: 'Forum Moderasyonu', icon: '◇' },
-      { key: 'kullanicilar', label: 'Kullanıcılar' },
-      { key: 'yorumlar', label: 'Yorumlar', icon: '◍' },
-      { key: 'konsey', label: 'Konsey Ekibi', icon: '◆' },
-      { key: 'planet', label: 'Konsey Planet', icon: '✺' },
-      { key: 'unvanlar', label: 'Unvanlar', icon: '✪' },
-    ] },
-    { title: 'Vitrin', items: [
-      { key: 'anasayfa', label: 'Ana Sayfa & SEO', icon: '▤' },
-      { key: 'sayfalar', label: 'Sayfalar', icon: '▥' },
-      { key: 'sosyalmedya', label: 'Sosyal Medya', icon: '◐' },
-    ] },
-  ]
-
-  const gorunenMenu = menu.map(group => ({ ...group, items: group.items.filter(item => canManageSection(rol, item.key)) })).filter(group => group.items.length)
-  return (
-    <div className="editorial-admin">
-      <AdminNavigation items={gorunenMenu.flatMap(group => group.items)} active={aktif} onSelect={setAktif} onExit={async () => { const { error } = await supabase.auth.signOut(); if (!error) router.replace('/') }} />
-      <main className="editorial-main">
-          {aktif === 'panel' && <AdminHome db={supabase} userId={userId} items={gorunenMenu.flatMap(group => group.items)} onSelect={setAktif} />}
-          <PreviewRefreshControl />
-          {aktif === 'istatistik' && isFounder(rol) && <IstatistikSayfasi />}
-          {aktif === 'okuma' && isFounder(rol) && <OkumaSayilariSayfasi />}
-          {aktif === 'yayin' && <YayinMerkeziSayfasi />}
-          {aktif === 'seriler' && <SerilerSayfasi />}
-          {aktif === 'bolumler' && <BolumlerSayfasi />}
-          {aktif === 'konsey' && isFounder(rol) && <KonseySayfasi />}
-          {aktif === 'yazarcizerler' && <YazarCizerSayfasi />}
-          {aktif === 'kategoriler' && <KategoriSayfasi />}
-          {aktif === 'turler' && <TurlerSayfasi />}
-          {aktif === 'kullanicilar' && isFounder(rol) && <KullanicilarSayfasi />}
-          {aktif === 'forum' && <ForumModerasyonSayfasi />}
-          {aktif === 'yorumlar' && <YorumlarSayfasi />}
-          {aktif === 'planet' && <PlanetSayfasi />}
-          {aktif === 'unvanlar' && <UnvanlarSayfasi />}
-          {aktif === 'anasayfa' && isFounder(rol) && <AnaSayfaSayfasi />}
-          {aktif === 'sayfalar' && isFounder(rol) && <SayfalarSayfasi />}
-          {aktif === 'sosyalmedya' && isFounder(rol) && <SosyalMedyaSayfasi />}
-      </main>
-    </div>
-  )
+  const allowed = key => canManageSection(rol, key)
+  const sections = {
+    publish: allowed('yayin') && <YayinMerkeziSayfasi />,
+    homepage: allowed('anasayfa') && <AnaSayfaSayfasi />,
+    credits: allowed('yazarcizerler') && <YazarCizerSayfasi />,
+    taxonomy: allowed('kategoriler') && <><KategoriSayfasi />{allowed('turler') && <TurlerSayfasi />}</>,
+    team: allowed('konsey') && <KonseySayfasi />,
+    community: allowed('forum') && <><ForumModerasyonSayfasi />{allowed('planet') && <PlanetSayfasi />}</>,
+    comments: allowed('yorumlar') && <YorumlarSayfasi />,
+    users: allowed('kullanicilar') && <KullanicilarSayfasi />,
+    titles: allowed('unvanlar') && <UnvanlarSayfasi />,
+    stats: allowed('istatistik') && <IstatistikSayfasi />,
+    reads: allowed('okuma') && <OkumaSayilariSayfasi />,
+    pages: allowed('sayfalar') && <><PreviewRefreshControl /><SayfalarSayfasi /></>,
+    settings: allowed('anasayfa') && <AnaSayfaSayfasi />,
+    social: allowed('sosyalmedya') && <SosyalMedyaSayfasi />,
+    editor: ({ type, id, seriesId }) => type === 'series' && allowed('seriler')
+      ? <SerilerSayfasi key={id || 'new'} startNew={!id} editId={id} />
+      : allowed('bolumler') && <BolumlerSayfasi key={id || seriesId} editId={id} initialSeriesId={seriesId} />,
+  }
+  return <DesignPreview production sections={sections} onExit={async () => {
+    const { error } = await supabase.auth.signOut()
+    if (!error) router.replace('/')
+  }} />
 }
+
 
 
 // ---- İSTATİSTİK ----
@@ -839,7 +810,8 @@ function OkumaSayilariSayfasi() {
 }
 
 // ---- SERİLER ----
-function SerilerSayfasi() {
+function SerilerSayfasi({ startNew, editId }) {
+  const [selectedSeries, setSelectedSeries] = useState(null)
   const [seriler, setSeriler] = useState([])
   const [kategoriler, setKategoriler] = useState([])
   const [turler, setTurler] = useState([])
@@ -847,7 +819,7 @@ function SerilerSayfasi() {
   const [cizerler, setCizerler] = useState([])
   const [kayitliKullanicilar, setKayitliKullanicilar] = useState([])
   const [detayVitrinAyarMap, setDetayVitrinAyarMap] = useState({})
-  const [mod, setMod] = useState('liste')
+  const [mod, setMod] = useState(startNew ? 'form' : 'liste')
   const [duzenleId, setDuzenleId] = useState(null)
   const [msg, setMsg] = useState('')
   const [yukleniyor, setYukleniyor] = useState(false)
@@ -861,10 +833,15 @@ function SerilerSayfasi() {
   const bos = { unvan_ekle:false,unvan_adi:'',baslik:'',slug:'',tur:'seri',kategori:'manga',kategori_id:'',eser_sahibi_id:'',ozet:'',durum:'Devam Eden',kapak_url:'',turler:[],yazar_ids:[],cizer_ids:[],yil:'',one_cikan:false, detay_arka_plan_url:'', detay_arka_plan_fit:'cover', detay_arka_plan_pozisyon:'center center', detay_arka_plan_x:50, detay_arka_plan_y:50 }
   const [form, setForm] = useState(bos)
 
+  const openedEdit = useRef(false)
   useEffect(() => { fetchHepsi() }, [])
+  useEffect(() => {
+    const item = seriler.find(seri => String(seri.id) === String(editId))
+    if (editId && item && !openedEdit.current) { openedEdit.current = true; duzenle(item) }
+  }, [editId, seriler])
   async function fetchHepsi() {
     const [s,k,t,y,c,ayar,kullaniciRes] = await Promise.all([
-      supabase.from('seriler').select('*, kategoriler(isim)').order('created_at',{ascending:false}),
+      supabase.from('seriler').select('*, kategoriler(isim), bolumler(count)').order('created_at',{ascending:false}),
       supabase.from('kategoriler').select('*').order('isim'),
       supabase.from('turler').select('*').order('isim'),
       supabase.from('yazarlar').select('*').order('isim'),
@@ -1122,6 +1099,16 @@ function SerilerSayfasi() {
     </section>
   )
 
+  if (selectedSeries) return <section>
+    <button type="button" style={BS} onClick={() => setSelectedSeries(null)}>← Seriler</button>
+    <div className="series-library-heading">
+      {selectedSeries.kapak_url && <img src={selectedSeries.kapak_url} alt="" />}
+      <div><h1>{selectedSeries.baslik}</h1>{selectedSeries.ozet && <p>{selectedSeries.ozet}</p>}</div>
+      <button type="button" style={BS} onClick={() => { setSelectedSeries(null); duzenle(selectedSeries) }}>Seri Bilgilerini Düzenle</button>
+    </div>
+    <BolumlerSayfasi fixedSeries={selectedSeries} />
+  </section>
+
   return (
     <div className="catalog-workspace">
       <SectionTitle title="Seriler" action={<button type="button" onClick={() => setMod('form')} style={BP}>Yeni Seri</button>} />
@@ -1140,15 +1127,18 @@ function SerilerSayfasi() {
           <option value="tumu">Tüm Seriler</option><option value="onecikan">Öne Çıkanlar</option><option value="normal">Öne Çıkmayanlar</option>
         </select>
       </div>
-      <ul className="catalog-rows">
+      <ul className="cover-library">
         {filtreli.map(seri => <li key={seri.id}>
-          {seri.kapak_url ? <img src={seri.kapak_url} alt="" loading="lazy" /> : <span className="catalog-no-cover" />}
-          <div className="catalog-name"><strong>{seri.baslik}</strong><span>{[seri.kategoriler?.isim, seri.durum].filter(Boolean).join(' · ')}</span></div>
-          <div className="catalog-actions">
+          <button type="button" className="cover-library-open" onClick={() => setSelectedSeries(seri)} aria-label={seri.baslik + ' bölümlerini aç'}>
+            {seri.kapak_url ? <img src={seri.kapak_url} alt="" loading="lazy" /> : <span className="catalog-no-cover" />}
+            <div className="catalog-name"><strong>{seri.baslik}</strong><span>Bölüm: {seri.bolumler?.[0]?.count ?? 0}</span></div>
+          </button>
+          <LibraryStatus value={seri.yayin_durumu === 'taslak' || seri.yayin_durumu === 'planlandi' ? seri.yayin_durumu : seri.durum || 'yayinda'} />
+          <details className="library-menu"><summary aria-label={seri.baslik + ' işlemleri'}>⋯</summary><div className="catalog-actions">
             <button type="button" aria-pressed={Boolean(seri.one_cikan)} onClick={() => toggleOneCikan(seri.id,seri.one_cikan)} style={BS}>{seri.one_cikan ? 'Vitrinden Kaldır' : 'Öne Çıkar'}</button>
             <button type="button" onClick={() => duzenle(seri)} style={BS}>Düzenle</button>
             <button type="button" onClick={() => sil(seri.id)} style={BD}>Sil</button>
-          </div>
+          </div></details>
         </li>)}
       </ul>
       {filtreli.length === 0 && <p role="status">Seri bulunamadı.</p>}
@@ -1157,8 +1147,9 @@ function SerilerSayfasi() {
 }
 
 // ---- BÖLÜMLER ----
-function BolumlerSayfasi() {
+function BolumlerSayfasi({ fixedSeries, editId, initialSeriesId }) {
   const previewRequestId = useRef(null)
+  const openedEdit = useRef(false)
   function tarihInputDegeri(value) {
     if (!value) return ''
     const date = new Date(value)
@@ -1174,7 +1165,10 @@ function BolumlerSayfasi() {
   const [msg, setMsg] = useState('')
   const [yukleniyor, setYukleniyor] = useState(false)
   const [kapakOnizleme, setKapakOnizleme] = useState(null)
-  const [seriFiltre, setSeriFiltre] = useState('tumu')
+  const [seriFiltre, setSeriFiltre] = useState(fixedSeries?.id ?? 'tumu')
+  const [coverView, setCoverView] = useState(Boolean(fixedSeries))
+  const [publishFilter, setPublishFilter] = useState('tumu')
+  const [newestFirst, setNewestFirst] = useState(true)
   const [aramaMetni, setAramaMetni] = useState('')
   const [sayfaFiltre, setSayfaFiltre] = useState('tumu')
   const bos = { seri_id:'',sayi:'',baslik:'',kapak_url:'',drive_link:'',indirme_link:'',pdf_indirme_link:'',cbr_indirme_link:'',cevirmen_id:'',balonlama_id:'',grafik_id:'',sayfa_gorselleri:[],yayin_durumu:'yayinda',yayin_tarihi:'' }
@@ -1191,6 +1185,16 @@ function BolumlerSayfasi() {
     ])
     if (b.error || s.error || e.error) throw b.error || s.error || e.error
     setBolumler(b.data||[]); setSeriler(s.data||[]); setEkip(e.data||[]); setBolumSayfaMap(sayfalar)
+    if (!openedEdit.current && (editId || initialSeriesId)) {
+      openedEdit.current = true
+      const item = b.data?.find(row => String(row.id) === String(editId))
+      const series = s.data?.find(row => String(row.id) === String(initialSeriesId))
+      if (editId && !item) { setMsg('❌ Bölüm bulunamadı.'); return }
+      if (!editId && !series) { setMsg('❌ Seri bulunamadı.'); return }
+      setForm(item ? {...bos,...item,yayin_tarihi:tarihInputDegeri(item.yayin_tarihi),sayfa_gorselleri:sayfalar[String(item.id)] || []} : {...bos,seri_id:series.id})
+      if (item) { setKapakOnizleme(item.kapak_url); setDuzenleId(item.id) }
+      setMod('form')
+    }
     } catch (error) {
       setMsg(`❌ Bölüm listesi tam yüklenemedi: ${error.message}. Lütfen yeniden deneyin.`)
     }
@@ -1316,8 +1320,10 @@ function BolumlerSayfasi() {
 
   const filtreli = bolumler
     .filter(b => seriFiltre === 'tumu' || b.seri_id === seriFiltre)
+    .filter(b => publishFilter === 'tumu' || (b.yayin_durumu || 'yayinda') === publishFilter)
     .filter(b => sayfaFiltre === 'tumu' || (sayfaFiltre === 'sayfali' ? (bolumSayfaMap[String(b.id)]?.length || 0) > 0 : (bolumSayfaMap[String(b.id)]?.length || 0) === 0))
     .filter(b => !aramaMetni || b.baslik.toLowerCase().includes(aramaMetni.toLowerCase()) || b.seriler?.baslik.toLowerCase().includes(aramaMetni.toLowerCase()))
+    .sort((a,b) => (newestFirst ? -1 : 1) * (Number(a.sayi) - Number(b.sayi)))
 
   if (mod==='form') return (
     <section>
@@ -1378,19 +1384,25 @@ function BolumlerSayfasi() {
 
   return (
     <section className="catalog-workspace">
-      <SectionTitle title="Bölümler" action={<button type="button" onClick={() => setMod('form')} style={BP}>Yeni Bölüm</button>} />
+      <SectionTitle title={fixedSeries ? `Bölümler (${filtreli.length})` : 'Bölümler'} action={<button type="button" onClick={() => { if (fixedSeries) setForm({...bos, seri_id: fixedSeries.id}); setMod('form') }} style={BP}>Bölüm Ekle</button>} />
       <Msg text={msg} />
       <div className="catalog-filters">
         <input aria-label="Bölüm veya seri ara" value={aramaMetni} onChange={event => setAramaMetni(event.target.value)} placeholder="Bölüm veya seri ara…" style={I} />
-        <AramaSecimTek liste={[{ id:'tumu', isim:'Tüm Seriler' }, ...seriler.map(seri => ({id:seri.id,isim:seri.baslik}))]} secili={seriFiltre} onChange={setSeriFiltre} placeholder="Seri seç" />
-        <select aria-label="Sayfa durumu" value={sayfaFiltre} onChange={event => setSayfaFiltre(event.target.value)} style={S}>
+        {!fixedSeries && <AramaSecimTek liste={[{ id:'tumu', isim:'Tüm Seriler' }, ...seriler.map(seri => ({id:seri.id,isim:seri.baslik}))]} secili={seriFiltre} onChange={setSeriFiltre} placeholder="Seri seç" />}
+        {fixedSeries && <select aria-label="Yayın durumu" value={publishFilter} onChange={event => setPublishFilter(event.target.value)} style={S}>
+          <option value="tumu">Durum: Tümü</option><option value="yayinda">Yayında</option><option value="planlandi">Planlandı</option><option value="taslak">Taslak</option>
+        </select>}
+        {fixedSeries ? <select aria-label="Sıralama" value={newestFirst ? 'yeni' : 'eski'} onChange={event => setNewestFirst(event.target.value === 'yeni')} style={S}>
+          <option value="yeni">Sıralama: Yeni → Eski</option><option value="eski">Sıralama: Eski → Yeni</option>
+        </select> : <select aria-label="Sayfa durumu" value={sayfaFiltre} onChange={event => setSayfaFiltre(event.target.value)} style={S}>
           <option value="tumu">Tüm Bölümler</option><option value="sayfali">Sayfası Olanlar</option><option value="sayfasiz">Sayfasızlar</option>
-        </select>
+        </select>}
+        <button type="button" style={BS} onClick={() => setCoverView(!coverView)}>{coverView ? 'Liste Görünümü' : 'Kapak Görünümü'}</button>
       </div>
-      <ul className="catalog-rows">
+      <ul className={coverView ? 'cover-library chapter-covers' : 'catalog-rows'}>
         {filtreli.map(bolum => <li key={bolum.id}>
-          {bolum.kapak_url ? <img src={bolum.kapak_url} alt="" loading="lazy" /> : <span className="catalog-no-cover" />}
-          <div className="catalog-name"><strong>#{bolum.sayi} {bolum.baslik}</strong><span>{[bolum.seriler?.baslik, (bolumSayfaMap[String(bolum.id)]?.length || 0) + ' sayfa'].filter(Boolean).join(' · ')}</span></div>
+          {(bolum.kapak_url || fixedSeries?.kapak_url) ? <img src={bolum.kapak_url || fixedSeries.kapak_url} alt="" loading="lazy" /> : <span className="catalog-no-cover" />}
+          <div className="catalog-name"><strong>{fixedSeries ? `Bölüm ${bolum.sayi}` : `#${bolum.sayi} ${bolum.baslik}`}</strong><span>{(bolumSayfaMap[String(bolum.id)]?.length || 0) + ' sayfa'}</span>{coverView && <LibraryStatus value={bolum.yayin_durumu || 'yayinda'} />}</div>
           <div className="catalog-actions">
             <button type="button" style={BS} onClick={() => {
               setForm({...bos,...bolum,yayin_tarihi:tarihInputDegeri(bolum.yayin_tarihi),sayfa_gorselleri:bolumSayfaMap[String(bolum.id)] || []})
@@ -1718,36 +1730,64 @@ function AnaSayfaSayfasi() {
   }
 
   return (
-    <div style={{ maxWidth:'700px' }}>
-      <SectionTitle title="Ana Sayfa & SEO" />
+    <div className="home-manager">
+      <SectionTitle title="Ana Sayfa Yönetimi" />
       <Msg text={msg} />
-      <Surface style={{ padding:'24px',marginBottom:'16px' }}>
-        <div style={{ fontSize:'14px',fontWeight:600,marginBottom:'16px' }}>Site Kimliği</div>
-        <div style={{ display:'flex',gap:'20px',marginBottom:'16px',alignItems:'flex-start' }}>
-          <div><div style={LB}>Logo</div><ResimYukle onizleme={logoOnizleme} onChange={(url,prev)=>{guncelle('logo_url',url);setLogoOnizleme(prev)}} bucket="site" width="100px" height="60px" /></div>
-          <div style={{ flex:1 }}>
-            <div style={{ marginBottom:'12px' }}><div style={LB}>Site Adı</div><input value={ayarlar.site_adi||''} onChange={e=>guncelle('site_adi',e.target.value)} style={I} placeholder="KonseyComics" /></div>
-            <div><div style={LB}>Site Sloganı</div><input value={ayarlar.site_slogan||''} onChange={e=>guncelle('site_slogan',e.target.value)} style={I} placeholder="Türkçe Çizgi Roman & Manga Okuma Platformu" /></div>
-          </div>
-        </div>
-      </Surface>
-      <Surface style={{ padding:'24px',marginBottom:'16px' }}>
-        <div style={{ fontSize:'14px',fontWeight:600,marginBottom:'16px' }}>SEO Ayarları</div>
-        <div style={{ marginBottom:'12px' }}><div style={LB}>Meta Başlık</div><input value={ayarlar.meta_baslik||''} onChange={e=>guncelle('meta_baslik',e.target.value)} style={I} placeholder="KonseyComics - Türkçe Manga Oku" /></div>
-        <div style={{ marginBottom:'12px' }}><div style={LB}>Meta Açıklama</div><textarea value={ayarlar.meta_aciklama||''} onChange={e=>guncelle('meta_aciklama',e.target.value)} style={{...I,height:'80px'}} placeholder="Türkçe çeviri manga, manhwa ve webtoon oku..." /></div>
-        <div style={{ marginBottom:'12px' }}><div style={LB}>Anahtar Kelimeler</div><input value={ayarlar.anahtar_kelimeler||''} onChange={e=>guncelle('anahtar_kelimeler',e.target.value)} style={I} placeholder="manga oku, türkçe manga, manhwa..." /></div>
-        <div><div style={LB}>OG Image (Sosyal Medya Önizleme)</div><ResimYukle onizleme={ogOnizleme} onChange={(url,prev)=>{guncelle('og_image',url);setOgOnizleme(prev)}} bucket="site" width="120px" height="63px" /></div>
-      </Surface>
       <Surface style={{ padding:'24px',marginBottom:'16px' }}>
         <div style={{ display:'flex',alignItems:'center',justifyContent:'space-between',gap:'12px',marginBottom:'16px' }}>
           <div>
-            <div style={{ fontSize:'14px',fontWeight:600,marginBottom:'4px' }}>Hero Slider</div>
+            <div style={{ fontSize:'14px',fontWeight:600,marginBottom:'4px' }}>Ana Sayfa Vitrini</div>
             <div style={{ fontSize:'12px',color:TEXT_SUBTLE }}>Ana sayfadaki büyük slider alanını buradan yönet.</div>
           </div>
           <div style={{ fontSize:'12px',color:TEXT_SUBTLE }}>{heroSlides.length} slide</div>
         </div>
 
-        <div style={{ display:'flex',flexDirection:'column',gap:'10px',marginBottom:'18px' }}>
+        <div className="hero-editor-grid"><div className="hero-editor-list">
+        {!heroForm.arka_plan_url && !heroArkaOnizleme && heroSlides.find(slide => slide.arka_plan_url) && <img className="hero-editor-image" src={heroSlides.find(slide => slide.arka_plan_url).arka_plan_url} alt="Vitrin önizlemesi" />}
+          {(heroArkaOnizleme || heroForm.arka_plan_url) && (
+            <div style={{ marginBottom:'16px' }}>
+              <div style={LB}>Vitrin Önizleme</div>
+              <div
+                ref={heroPreviewRef}
+                onPointerDown={handleHeroPreviewPointerDown}
+                onPointerMove={handleHeroPreviewPointerMove}
+                style={{ position:'relative', height:'180px', borderRadius:'14px', overflow:'hidden', background:'#111', border:PANEL_BORDER, cursor:'grab', touchAction:'none' }}
+              >
+                <img
+                  src={heroArkaOnizleme || heroForm.arka_plan_url}
+                  alt="Hero önizleme"
+                  style={{
+                    position:'absolute',
+                    inset:0,
+                    width:'100%',
+                    height:'100%',
+                    objectFit: heroForm.arka_plan_fit || 'cover',
+                    objectPosition: `${heroForm.arka_plan_x ?? 50}% ${heroForm.arka_plan_y ?? 50}%`,
+                    opacity:0.86
+                  }}
+                />
+                <div style={{ position:'absolute', inset:0, background:'linear-gradient(90deg, rgba(0,0,0,0.84) 0%, rgba(0,0,0,0.55) 42%, rgba(0,0,0,0.18) 100%)' }} />
+                <div style={{ position:'absolute', top:'10px', right:'10px', zIndex:1, padding:'6px 10px', borderRadius:'999px', background:'rgba(10,10,10,0.72)', color:'#fff', fontSize:'11px' }}>
+                  {heroForm.arka_plan_x ?? 50}% / {heroForm.arka_plan_y ?? 50}%
+                </div>
+                <div style={{ position:'absolute', left:'16px', bottom:'16px', zIndex:1 }}>
+                  <div style={{ display:'inline-flex', padding:'4px 10px', borderRadius:'999px', background:'#c2c2c2', color:'#fff', fontSize:'10px', fontWeight:700, marginBottom:'10px', letterSpacing:'1px', textTransform:'uppercase' }}>
+                    {heroForm.badge || ''}
+                  </div>
+                  <div style={{ color:'#fff', fontFamily:"'Bebas Neue', sans-serif", fontSize:'32px', lineHeight:0.92, marginBottom:'8px' }}>
+                    {(heroForm.baslik || 'Başlık').toUpperCase()}
+                  </div>
+                  <div style={{ color:'rgba(255,255,255,0.78)', fontSize:'12px', maxWidth:'34ch', lineHeight:1.5 }}>
+                    {heroForm.aciklama || 'Açıklama önizlemesi burada görünür.'}
+                  </div>
+                </div>
+              </div>
+              <div style={{ fontSize:'12px', color:TEXT_SUBTLE, marginTop:'8px' }}>
+                Görseli fareyle sürükleyerek kadrajı elle ayarlayabilirsin.
+              </div>
+            </div>
+          )}
+        <div className="hero-slide-rows">
           {heroSlides.map((slide, index) => {
             const seciliSeri = seriler.find(s => String(s.id) === String(slide.seri_id))
             return (
@@ -1758,7 +1798,7 @@ function AnaSayfaSayfasi() {
                   )}
                 </div>
                 <div style={{ flex:1,minWidth:0 }}>
-                  <div style={{ fontSize:'13px',fontWeight:600,marginBottom:'2px' }}>{slide.baslik || seciliSeri?.baslik || 'Başlıksız Slide'}</div>
+                  <div style={{ fontSize:'13px',fontWeight:600,marginBottom:'2px' }}>{slide.baslik || seciliSeri?.baslik || 'Başlıksız Slayt'}</div>
                   <div style={{ fontSize:'12px',color:TEXT_SUBTLE,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap' }}>
                     {seciliSeri ? `Bağlı seri: ${seciliSeri.baslik}` : 'Manuel içerik'} {slide.aktif === false ? '· Pasif' : '· Aktif'}
                   </div>
@@ -1773,8 +1813,10 @@ function AnaSayfaSayfasi() {
           {heroSlides.length===0 && <div style={{ padding:'18px',textAlign:'center',color:TEXT_SUBTLE,border:'1px dashed rgba(255,255,255,0.14)',borderRadius:'14px' }}>Henüz hero slide yok</div>}
         </div>
 
-        <div style={{ padding:'18px',border:PANEL_BORDER,borderRadius:'16px',background:'rgba(255,255,255,0.03)' }}>
-          <div style={{ fontSize:'13px',fontWeight:600,marginBottom:'14px' }}>{heroDuzenleIndex !== null ? 'Hero Slide Düzenle' : 'Yeni Hero Slide'}</div>
+        <button type="button" onClick={heroFormSifirla} style={BS}>＋ Slayt Ekle</button>
+        </div>
+        <div className="hero-editor-form">
+          <div style={{ fontSize:'13px',fontWeight:600,marginBottom:'14px' }}>{heroDuzenleIndex !== null ? 'Slayt Düzenle' : 'Yeni Slayt'}</div>
 
           <div style={{ marginBottom:'12px' }}>
             <div style={LB}>Bağlı Seri</div>
@@ -1804,8 +1846,8 @@ function AnaSayfaSayfasi() {
             <div>
               <div style={LB}>Arka Plan Boyutlandırma</div>
               <select value={heroForm.arka_plan_fit || 'cover'} onChange={e=>setHeroForm(f=>({...f,arka_plan_fit:e.target.value}))} style={S}>
-                <option value="cover">Cover</option>
-                <option value="contain">Contain</option>
+                <option value="cover">Alanı Doldur</option>
+                <option value="contain">Görseli Sığdır</option>
               </select>
             </div>
             <div>
@@ -1830,77 +1872,68 @@ function AnaSayfaSayfasi() {
             </div>
           </div>
 
-          {(heroArkaOnizleme || heroForm.arka_plan_url) && (
-            <div style={{ marginBottom:'16px' }}>
-              <div style={LB}>Hero Önizleme</div>
-              <div
-                ref={heroPreviewRef}
-                onPointerDown={handleHeroPreviewPointerDown}
-                onPointerMove={handleHeroPreviewPointerMove}
-                style={{ position:'relative', height:'180px', borderRadius:'14px', overflow:'hidden', background:'#111', border:PANEL_BORDER, cursor:'grab', touchAction:'none' }}
-              >
-                <img
-                  src={heroArkaOnizleme || heroForm.arka_plan_url}
-                  alt="Hero önizleme"
-                  style={{
-                    position:'absolute',
-                    inset:0,
-                    width:'100%',
-                    height:'100%',
-                    objectFit: heroForm.arka_plan_fit || 'cover',
-                    objectPosition: `${heroForm.arka_plan_x ?? 50}% ${heroForm.arka_plan_y ?? 50}%`,
-                    opacity:0.86
-                  }}
-                />
-                <div style={{ position:'absolute', inset:0, background:'linear-gradient(90deg, rgba(0,0,0,0.84) 0%, rgba(0,0,0,0.55) 42%, rgba(0,0,0,0.18) 100%)' }} />
-                <div style={{ position:'absolute', top:'10px', right:'10px', zIndex:1, padding:'6px 10px', borderRadius:'999px', background:'rgba(10,10,10,0.72)', color:'#fff', fontSize:'11px' }}>
-                  {heroForm.arka_plan_x ?? 50}% / {heroForm.arka_plan_y ?? 50}%
-                </div>
-                <div style={{ position:'absolute', left:'16px', bottom:'16px', zIndex:1 }}>
-                  <div style={{ display:'inline-flex', padding:'4px 10px', borderRadius:'999px', background:'#c2c2c2', color:'#fff', fontSize:'10px', fontWeight:700, marginBottom:'10px', letterSpacing:'1px', textTransform:'uppercase' }}>
-                    {heroForm.badge || 'Badge'}
-                  </div>
-                  <div style={{ color:'#fff', fontFamily:"'Bebas Neue', sans-serif", fontSize:'32px', lineHeight:0.92, marginBottom:'8px' }}>
-                    {(heroForm.baslik || 'Başlık').toUpperCase()}
-                  </div>
-                  <div style={{ color:'rgba(255,255,255,0.78)', fontSize:'12px', maxWidth:'34ch', lineHeight:1.5 }}>
-                    {heroForm.aciklama || 'Açıklama önizlemesi burada görünür.'}
-                  </div>
-                </div>
-              </div>
-              <div style={{ fontSize:'12px', color:TEXT_SUBTLE, marginTop:'8px' }}>
-                Görseli fareyle sürükleyerek kadrajı elle ayarlayabilirsin.
-              </div>
-            </div>
-          )}
-
           <div style={{ display:'grid',gridTemplateColumns:'1fr 1fr',gap:'12px',marginBottom:'12px' }}>
-            <div><div style={LB}>Badge</div><input value={heroForm.badge} onChange={e=>setHeroForm(f=>({...f,badge:e.target.value}))} style={I} placeholder="Öne Çıkan" /></div>
+            <div><div style={LB}>Etiket</div><input value={heroForm.badge} onChange={e=>setHeroForm(f=>({...f,badge:e.target.value}))} style={I} placeholder="Öne Çıkan" /></div>
             <div><div style={LB}>Durum Etiketi</div><input value={heroForm.durum} onChange={e=>setHeroForm(f=>({...f,durum:e.target.value}))} style={I} placeholder="Devam Eden" /></div>
           </div>
-          <div style={{ marginBottom:'12px' }}><div style={LB}>Başlık Override</div><input value={heroForm.baslik} onChange={e=>setHeroForm(f=>({...f,baslik:e.target.value}))} style={I} placeholder="Boş bırakılırsa seçili seriden gelir" /></div>
-          <div style={{ marginBottom:'12px' }}><div style={LB}>Açıklama Override</div><textarea value={heroForm.aciklama} onChange={e=>setHeroForm(f=>({...f,aciklama:e.target.value}))} style={{...I,height:'80px'}} placeholder="Boş bırakılırsa seçili seriden gelir" /></div>
-          <div style={{ marginBottom:'12px' }}><div style={LB}>Kategori Etiketi Override</div><input value={heroForm.kategori_etiket} onChange={e=>setHeroForm(f=>({...f,kategori_etiket:e.target.value}))} style={I} placeholder="Marvel / Manga / Webtoon..." /></div>
+          <div style={{ marginBottom:'12px' }}><div style={LB}>Başlık</div><input value={heroForm.baslik} onChange={e=>setHeroForm(f=>({...f,baslik:e.target.value}))} style={I} placeholder="Boş bırakılırsa seçili seriden gelir" /></div>
+          <div style={{ marginBottom:'12px' }}><div style={LB}>Açıklama</div><textarea value={heroForm.aciklama} onChange={e=>setHeroForm(f=>({...f,aciklama:e.target.value}))} style={{...I,height:'80px'}} placeholder="Boş bırakılırsa seçili seriden gelir" /></div>
+          <div style={{ marginBottom:'12px' }}><div style={LB}>Kategori Etiketi</div><input value={heroForm.kategori_etiket} onChange={e=>setHeroForm(f=>({...f,kategori_etiket:e.target.value}))} style={I} placeholder="Marvel / Manga / Webtoon..." /></div>
           <div style={{ display:'grid',gridTemplateColumns:'1fr 1fr',gap:'12px',marginBottom:'12px' }}>
-            <div><div style={LB}>Birincil Buton Metni</div><input value={heroForm.buton1_metin} onChange={e=>setHeroForm(f=>({...f,buton1_metin:e.target.value}))} style={I} placeholder="İncele →" /></div>
-            <div><div style={LB}>Birincil Buton Linki</div><input value={heroForm.buton1_link} onChange={e=>setHeroForm(f=>({...f,buton1_link:e.target.value}))} style={I} placeholder="/seri/ornek-seri" /></div>
+            <div><div style={LB}>Birincil Düğme Metni</div><input value={heroForm.buton1_metin} onChange={e=>setHeroForm(f=>({...f,buton1_metin:e.target.value}))} style={I} placeholder="İncele →" /></div>
+            <div><div style={LB}>Birincil Düğme Bağlantısı</div><input value={heroForm.buton1_link} onChange={e=>setHeroForm(f=>({...f,buton1_link:e.target.value}))} style={I} placeholder="/seri/ornek-seri" /></div>
           </div>
           <div style={{ display:'grid',gridTemplateColumns:'1fr 1fr',gap:'12px',marginBottom:'16px' }}>
-            <div><div style={LB}>İkincil Buton Metni</div><input value={heroForm.buton2_metin} onChange={e=>setHeroForm(f=>({...f,buton2_metin:e.target.value}))} style={I} placeholder="Tüm Seriler" /></div>
-            <div><div style={LB}>İkincil Buton Linki</div><input value={heroForm.buton2_link} onChange={e=>setHeroForm(f=>({...f,buton2_link:e.target.value}))} style={I} placeholder="/seriler" /></div>
+            <div><div style={LB}>İkincil Düğme Metni</div><input value={heroForm.buton2_metin} onChange={e=>setHeroForm(f=>({...f,buton2_metin:e.target.value}))} style={I} placeholder="Tüm Seriler" /></div>
+            <div><div style={LB}>İkincil Düğme Bağlantısı</div><input value={heroForm.buton2_link} onChange={e=>setHeroForm(f=>({...f,buton2_link:e.target.value}))} style={I} placeholder="/seriler" /></div>
           </div>
           <div style={{ marginBottom:'16px' }}>
             <label style={{ display:'flex',alignItems:'center',gap:'8px',cursor:'pointer',fontSize:'13px' }}>
               <input type="checkbox" checked={heroForm.aktif} onChange={e=>setHeroForm(f=>({...f,aktif:e.target.checked}))} />
-              Slide aktif
+              Yayında
             </label>
           </div>
           <div style={{ display:'flex',gap:'10px',flexWrap:'wrap' }}>
-            <button onClick={heroSlaytKaydet} style={BP}>{heroDuzenleIndex !== null ? 'Slide Güncelle' : 'Slide Ekle'}</button>
+            <button onClick={heroSlaytKaydet} style={BP}>{heroDuzenleIndex !== null ? 'Değişiklikleri Kaydet' : 'Slayt Ekle'}</button>
             <button onClick={heroFormSifirla} style={BS}>Formu Temizle</button>
+          </div>
+        </div></div>
+      </Surface>
+      <Surface>
+        <h2>Öne Çıkan Seriler</h2>
+        <ul className="cover-library">
+          {seriler.filter(seri => seri.one_cikan).map(seri => <li key={seri.id}>
+            {seri.kapak_url && <img src={seri.kapak_url} alt="" loading="lazy" />}
+            <div className="catalog-name"><strong>{seri.baslik}</strong></div>
+            <div className="catalog-actions"><button type="button" style={BS} onClick={async () => {
+              const { error } = await supabase.from('seriler').update({one_cikan:false}).eq('id',seri.id).select('id').single()
+              if (error) { setMsg('❌ Seri vitrinden kaldırılamadı.'); return }
+              setSeriler(current => current.map(item => item.id === seri.id ? {...item,one_cikan:false} : item))
+              setMsg('✅ Seri vitrinden kaldırıldı.')
+            }}>Vitrinden Kaldır</button></div>
+          </li>)}
+        </ul>
+        {seriler.length > 0 && !seriler.some(seri => seri.one_cikan) && <p>Öne çıkan seri yok.</p>}
+      </Surface>
+      <div className="manage-form">
+      <Surface style={{ padding:'24px',marginBottom:'16px' }}>
+        <div style={{ fontSize:'14px',fontWeight:600,marginBottom:'16px' }}>Site Kimliği</div>
+        <div style={{ display:'flex',gap:'20px',marginBottom:'16px',alignItems:'flex-start' }}>
+          <div><div style={LB}>Logo</div><ResimYukle onizleme={logoOnizleme} onChange={(url,prev)=>{guncelle('logo_url',url);setLogoOnizleme(prev)}} bucket="site" width="100px" height="60px" /></div>
+          <div style={{ flex:1 }}>
+            <div style={{ marginBottom:'12px' }}><div style={LB}>Site Adı</div><input value={ayarlar.site_adi||''} onChange={e=>guncelle('site_adi',e.target.value)} style={I} placeholder="KonseyComics" /></div>
+            <div><div style={LB}>Site Sloganı</div><input value={ayarlar.site_slogan||''} onChange={e=>guncelle('site_slogan',e.target.value)} style={I} placeholder="Türkçe Çizgi Roman & Manga Okuma Platformu" /></div>
           </div>
         </div>
       </Surface>
+      <Surface style={{ padding:'24px',marginBottom:'16px' }}>
+        <div style={{ fontSize:'14px',fontWeight:600,marginBottom:'16px' }}>SEO Ayarları</div>
+        <div style={{ marginBottom:'12px' }}><div style={LB}>Meta Başlık</div><input value={ayarlar.meta_baslik||''} onChange={e=>guncelle('meta_baslik',e.target.value)} style={I} placeholder="KonseyComics - Türkçe Manga Oku" /></div>
+        <div style={{ marginBottom:'12px' }}><div style={LB}>Meta Açıklama</div><textarea value={ayarlar.meta_aciklama||''} onChange={e=>guncelle('meta_aciklama',e.target.value)} style={{...I,height:'80px'}} placeholder="Türkçe çeviri manga, manhwa ve webtoon oku..." /></div>
+        <div style={{ marginBottom:'12px' }}><div style={LB}>Anahtar Kelimeler</div><input value={ayarlar.anahtar_kelimeler||''} onChange={e=>guncelle('anahtar_kelimeler',e.target.value)} style={I} placeholder="manga oku, türkçe manga, manhwa..." /></div>
+        <div><div style={LB}>OG Image (Sosyal Medya Önizleme)</div><ResimYukle onizleme={ogOnizleme} onChange={(url,prev)=>{guncelle('og_image',url);setOgOnizleme(prev)}} bucket="site" width="120px" height="63px" /></div>
+      </Surface>
+</div>
       <button onClick={kaydet} disabled={yukleniyor} style={BP}>{yukleniyor?'Kaydediliyor...':'Tüm Ayarları Kaydet'}</button>
     </div>
   )

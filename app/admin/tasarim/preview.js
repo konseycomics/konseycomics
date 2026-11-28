@@ -11,6 +11,7 @@ import { CommentsPage, UsersPage, TitlesPage, PagesPage } from './management'
 import { loadPreviewData, loadPreviewPages, loadPreviewAdminDetails, loadPreviewPublicDetails, loadPreviewForum, loadWorkspaceTasks, saveWorkspaceTask } from './preview-data'
 import { supabase } from '../../lib/supabase'
 import { uploadAdminImage } from '../ui'
+import { writeCatalog, writeCommentRemoval, writeProfile, writeTitle, writeSetting, writeSeo, writePage, writeForumAction } from './workspace-actions'
 
 async function requirePublishWorkspace() {
   const { data, error } = await supabase.rpc('admin_publish_workspace_ready_v1', {}, { get: true })
@@ -39,7 +40,7 @@ async function notifyChapter(item, chapter, availableAt) {
 
 const navigationGroups = [
   ['Panel', [['home', 'Genel Bakış', Activity], ['homepage', 'Hero Slider', Images]]],
-  ['İçerik', [['series', 'Seriler', Layers], ['publish', 'Sayı Yükle', Plus], ['credits', 'Yazarlar & Çizerler', PenLine], ['taxonomy', 'Türler & Kategoriler', Tag], ['team', 'Ekip ve İş Takibi', CheckSquare]]],
+  ['İçerik', [['series', 'Seriler', Layers], ['credits', 'Yazarlar & Çizerler', PenLine], ['taxonomy', 'Türler & Kategoriler', Tag], ['team', 'Ekip ve İş Takibi', CheckSquare]]],
   ['Topluluk', [['community', 'Konsey Planet', Users], ['comments', 'Yorumlar', MessageSquare], ['users', 'Kullanıcılar', UserCircle], ['titles', 'Unvanlar', Award]]],
   ['Raporlar', [['stats', 'İstatistikler', ChartNoAxesColumnIncreasing], ['reads', 'Okuma Sayıları', BookOpen]]],
   ['Site', [['pages', 'Sayfalar', FileText], ['settings', 'SEO', Settings], ['social', 'Sosyal Medya', Share2]]],
@@ -169,13 +170,16 @@ function CreditField({ type, name, list, initial, onAdd }) {
   const [ids, setIds] = useState(initial)
   const [show, setShow] = useState(false)
   const [text, setText] = useState('')
-  function add() {
+  const [adding, setAdding] = useState(false)
+  async function add() {
     const title = text.trim()
-    if (!title) return
+    if (!title || adding) return
     const existing = list.find(item => item.name.toLocaleLowerCase('tr') === title.toLocaleLowerCase('tr'))
-    const id = existing?.id ?? String(demoId())
-    if (!existing) onAdd({ id, name: title })
-    setIds([...new Set([...ids, id])])
+    setAdding(true)
+    const entry = existing || await onAdd({ id: String(demoId()), name: title })
+    setAdding(false)
+    if (!entry) return
+    setIds([...new Set([...ids, entry.id])])
     setText('')
     setShow(false)
   }
@@ -183,7 +187,7 @@ function CreditField({ type, name, list, initial, onAdd }) {
     <Choice label={type} name={name} options={list} value={ids} onChange={setIds} multiple />
     {show && <div className="kp-inline-add">
       <Field label={catalogNames[type] + ' Adı'} value={text} autoFocus onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); add() } }} />
-      <div className="kp-controls"><button type="button" className="kp-primary" onClick={add} disabled={!text.trim()}>Ekle</button><button type="button" onClick={() => setShow(false)}>Vazgeç</button></div>
+      <div className="kp-controls"><button type="button" className="kp-primary" onClick={add} disabled={adding || !text.trim()}>Ekle</button><button type="button" onClick={() => setShow(false)}>Vazgeç</button></div>
     </div>}
     <button type="button" className="kp-inline-button" aria-expanded={show} onClick={() => setShow(!show)}><Plus size={16} />Yeni {catalogNames[type]}</button>
   </div>
@@ -469,6 +473,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     if (production && !['home','series'].includes(next) && !(next === 'team' ? sections.tasks : sections[next])) return
     pageRequest.current += 1
     setPage(next)
+    setAdvanced(false)
     window.scrollTo(0, 0)
     setCatalogEditor(null)
     setTaskEditor(null)
@@ -713,12 +718,78 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     ['Görevler', production && taskSource !== 'ready' ? null : activeTasks.length, CheckSquare],
   ]
   const ui = { Field, Panel, Table, Tabs, Choice, SearchBox, Badge, matches }
-  const localChange = (key, value, message) => {
-    setDetails(previous => ({ ...previous, [key]: value }))
-    setNotice(message)
+  const [advanced, setAdvanced] = useState(false)
+  const [writing, setWriting] = useState(false)
+  const writeLock = useRef(false)
+  const legacySection = production && (page === 'series' ? sections.publish : sections[page])
+  const advancedAvailable = legacySection && ['series', 'credits', 'taxonomy', 'team', 'community', 'pages', 'settings'].includes(page)
+
+  async function runWrite(action) {
+    if (writeLock.current) return false
+    writeLock.current = true
+    setWriting(true)
+    setNotice('')
+    try {
+      const result = await action()
+      setNotice(production ? 'Değişiklik kaydedildi.' : 'Değişiklik önizlemede kaydedildi.')
+      return result ?? true
+    } catch (error) {
+      setNotice(error?.message || 'İşlem kaydedilemedi.')
+      return false
+    } finally {
+      setWriting(false)
+      writeLock.current = false
+    }
   }
-  const [liveEditor, setLiveEditor] = useState(null)
-  const liveSection = production && sections[page]
+
+  async function changeDetails(key, list, _, action) {
+    return runWrite(async () => {
+      let record
+      if (production) {
+        if (key === 'comments') await writeCommentRemoval(action.id)
+        if (key === 'profiles') record = await writeProfile(action.id, action.patch)
+        if (key === 'titles') record = await writeTitle(action.record, action.id)
+      }
+      const next = record ? list.map(item => item.id === (action.id || action.record?.id) ? { ...item, ...record } : item) : list
+      setDetails(previous => ({ ...previous, [key]: next }))
+    })
+  }
+
+  function saveSitePage(list, _, action) {
+    return runWrite(async () => {
+      const page = production ? await writePage(action.record, action.id) : action.record
+      setSitePages(list.map(item => item.id === action.record.id ? page : item))
+    })
+  }
+
+  function changeForum(action, payload, apply) {
+    return runWrite(async () => {
+      if (production) await writeForumAction(action, payload)
+      setForum(apply)
+      if (production) loadPreviewForum().then(value => { if (value) setForum(value) }).catch(() => {})
+    })
+  }
+
+  function saveGeneralSettings(event) {
+    event.preventDefault()
+    return runWrite(async () => {
+      if (!production) return
+      if (page === 'settings') await writeSeo(settings)
+      else {
+        const values = Object.fromEntries(['instagram', 'twitter', 'discord', 'youtube', 'facebook'].map(key => [key, settings[key] || '']))
+        await writeSetting('sosyal_medya', values)
+      }
+    })
+  }
+
+  function addCredit(type, entry) {
+    return runWrite(async () => {
+      const item = production ? await writeCatalog(type, entry) : entry
+      setCatalog(previous => ({ ...previous, [type]: [...previous[type], item] }))
+      return item
+    })
+  }
+
   const connected = source === 'real' || source === 'public'
   const avatarProfiles = new Map((details?.profiles || details?.publicProfiles || []).map(profile => [String(profile.id), profile.avatar_url]))
   const avatars = Object.fromEntries(teamProfiles.map(profile => [profile.isim, avatarProfiles.get(String(profile.profil_id)) || profile.avatar_url]))
@@ -738,19 +809,18 @@ export default function DesignPreview({ production = false, sections = {}, onExi
       setNotice('Benzersiz bir isim gir.')
       return
     }
-    try {
-      const entry = {
-        id: editingEntry?.id ?? String(demoId()), name,
-        cover: await filePreview(data.get('cover')) || editingEntry?.cover,
-      }
+    const saved = await runWrite(async () => {
+      const file = data.get('cover')
+      const icon = file?.size ? production
+        ? await uploadAdminImage(file, { bucket: 'kategoriler', prefix: 'resim' })
+        : await filePreview(file) : null
+      const next = { id: editingEntry?.id ?? String(demoId()), name, cover: icon || editingEntry?.cover }
+      const entry = production ? await writeCatalog(type, next, editingEntry?.id, icon) : next
       setCatalog(previous => ({
         ...previous, [type]: editingEntry ? previous[type].map(item => item.id === entry.id ? entry : item) : [...previous[type], entry],
       }))
-      setCatalogEditor(null)
-      setNotice('Kayıt önizlemede kaydedildi.')
-    } catch {
-      setNotice('Görsel okunamadı.')
-    }
+    })
+    if (saved) setCatalogEditor(null)
   }
 
   function creditNames(ids, type) {
@@ -763,7 +833,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     <aside className="kp-nav">
       <Image className="kp-logo" src="/demo/logo.png" width={532} height={175} alt="Konsey Comics" loading="eager" unoptimized />
       <nav aria-label="Yönetim menüsü">{navigationGroups.map(([group, entries]) => <div className="kp-nav-group" key={group}>
-        <small>{group}</small>{entries.filter(([key]) => !production || key === 'home' || key === 'series' || (key === 'team' ? sections.tasks : sections[key])).map(([key, label, Icon]) => <button type="button" key={key} aria-current={key === page ? 'page' : undefined} onClick={() => { setLiveEditor(null); go(key) }}><Icon size={19} />{label}</button>)}
+        <small>{group}</small>{entries.filter(([key]) => !production || key === 'home' || key === 'series' || (key === 'team' ? sections.tasks : sections[key])).map(([key, label, Icon]) => <button type="button" key={key} aria-current={key === page ? 'page' : undefined} onClick={() => go(key)}><Icon size={19} />{label}</button>)}
       </div>)}</nav>
       <div className="kp-profile"><UserCircle size={26} />{production ? <span><Link href="/">Siteye Dön</Link><button type="button" onClick={onExit}>Çıkış</button></span> : <span>{connected ? 'Yerel önizleme' : 'Tasarım önizlemesi'}</span>}</div>
     </aside>
@@ -772,7 +842,10 @@ export default function DesignPreview({ production = false, sections = {}, onExi
       {source === 'demo' && <p>Örnek veriler gösteriliyor. Gerçek kayıtlar için <a href="/admin">mevcut admin oturumunu</a> açıp bu ekranı yenile.</p>}
       {source === 'public' && <p>KonseyComics’in yayımlanmış kataloğu gösteriliyor. Düzenlemeler yalnızca önizlemede kalır.</p>}
       {source === 'error' && <p role="status">Gerçek kayıtlar yüklenemedi. Örnek veriler gösteriliyor. <button type="button" onClick={() => window.location.reload()}>Tekrar Dene</button></p>}
-      {production && liveEditor ? <><button type="button" onClick={() => { setLiveEditor(null); window.location.reload() }}>Panele Dön</button>{sections.editor(liveEditor)}</> : liveSection && !['homepage', 'team'].includes(page) ? liveSection : fullEditor ? <>
+      {advanced && advancedAvailable ? <>
+        <button type="button" className="kp-link" onClick={() => { setAdvanced(false); if (['series', 'credits', 'taxonomy', 'team', 'community', 'pages', 'settings'].includes(page)) window.location.reload() }}>← Panele Dön</button>
+        {legacySection}
+      </> : fullEditor ? <>
         <button type="button" className="kp-link" onClick={() => setForm(null)}>← {editing ? editing.title : 'Seriler'}</button>
         <header className="kp-heading"><h1>{editorTitle}</h1></header>
         {notice && <p role="status">{notice}</p>}
@@ -793,7 +866,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
             </Panel>
             <div className="kp-stack">
               <Panel title="Yazarlar ve Çizerler">
-                {[['Yazarlar', 'authors'], ['Çizerler', 'artists']].map(([type, name]) => <CreditField key={type} type={type} name={name} list={catalog[type]} initial={editing?.[name] || []} onAdd={entry => setCatalog(previous => ({ ...previous, [type]: [...previous[type], entry] }))} />)}
+                {[['Yazarlar', 'authors'], ['Çizerler', 'artists']].map(([type, name]) => <CreditField key={type} type={type} name={name} list={catalog[type]} initial={editing?.[name] || []} onAdd={entry => addCredit(type, entry)} />)}
               </Panel>
               <Panel title="Seri Sayfası">
                 <ImageUpload label="Dikey Kapak Yükle" images={seriesCover} onChange={setSeriesCover} />
@@ -828,6 +901,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
         </form>}
       </> : <>
       <header className="kp-heading"><h1>{current ? current.title : heading}</h1>
+        {advancedAvailable && <button type="button" onClick={() => setAdvanced(true)}>{page === 'series' ? 'Hızlı Sayı Yükle' : 'Diğer İşlemler'}</button>}
         {(page === 'home' || (page === 'series' && !current)) && primary('Yeni Seri', () => editSeries())}
         {page === 'team' && (!production || (tab === 'Görevler' && taskSource === 'ready')) && primary(tab === 'Görevler' ? 'Görev Ata' : 'Üye Ekle', () => tab === 'Görevler' ? setTaskEditor({}) : setForm({ type: 'person' }))}
       </header>
@@ -888,7 +962,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
           {catalogEditor?.type === type && <form key={catalogEditor.entry?.id || 'new'} className="kp-form kp-inline-add" onSubmit={saveCatalog}>
             <Field label={catalogNames[type] + ' Adı'} name="name" defaultValue={catalogEditor.entry?.name} required />
             {type === 'Kategoriler' && <Field label="Kategori İkonu" name="cover" type="file" accept="image/*" />}
-            <div className="kp-controls"><button type="submit" className="kp-primary">Kaydet</button><button type="button" onClick={() => setCatalogEditor(null)}>Vazgeç</button></div>
+            <div className="kp-controls"><button type="submit" disabled={writing} className="kp-primary">Kaydet</button><button type="button" onClick={() => setCatalogEditor(null)}>Vazgeç</button></div>
           </form>}
           <Table headers={['İsim', 'İşlem']} rows={catalog[type].map(entry => ({ id: entry.id, cells: [<span key="name" className="kp-inline-identity">{type === 'Kategoriler' && entry.cover && <Image src={entry.cover} width={28} height={28} unoptimized alt="" />}{entry.name}</span>, <button key="edit" type="button" onClick={() => setCatalogEditor({ type, entry })}>Düzenle</button>] }))} />
         </Panel>)}
@@ -952,7 +1026,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
               {!items.length && <p>Bu aşamada görev yok.</p>}
             </section>
           })}</div>
-        </> : production ? sections.team : <Panel title="Ekip Üyeleri"><Table headers={['Üye', 'Açık Görev']} rows={peopleOptions.map(person => ({ id: person, cells: [<TaskPerson key="person" name={person} avatars={avatars} />, activeTasks.filter(task => task.person === person).length] }))} /></Panel>}
+        </> : <Panel title="Ekip Üyeleri"><Table headers={['Üye', 'Açık Görev']} rows={peopleOptions.map(person => ({ id: person, cells: [<TaskPerson key="person" name={person} avatars={avatars} />, activeTasks.filter(task => task.person === person).length] }))} /></Panel>}
       </>}
       {page === 'community' && <>
         <Tabs values={['Konular', 'Bildirimler', 'İşlem Geçmişi']} value={forumTab} onChange={setForumTab} />
@@ -963,28 +1037,30 @@ export default function DesignPreview({ production = false, sections = {}, onExi
               <Table headers={['Konu', 'Kategori', 'Durum', 'İşlemler']} rows={forum.topics.filter(item => matches(item.baslik, query)).map(item => ({ id: item.id, cells: [
                 item.baslik, item.kategori, <Badge key="status" value={item.kilitli ? 'Kilitlendi' : item.aktif ? 'Yayında' : 'Gizli'} />,
                 <div key="actions" className="kp-controls"><a className="kp-action-link" href={'/topluluk/konu/' + encodeURIComponent(item.slug)} target="_blank" rel="noreferrer">Konuyu Aç</a>
-                  {[[item.kilitli ? 'Kilidi Aç' : 'Kilitle', 'kilitli'], [item.aktif ? 'Gizle' : 'Geri Aç', 'aktif']].map(([label, key]) => <button key={key} type="button" onClick={() => setForum({ ...forum, topics: forum.topics.map(topic => topic.id === item.id ? { ...topic, [key]: !topic[key] } : topic) })}>{label}</button>)}
+                  {[[item.kilitli ? 'Kilidi Aç' : 'Kilitle', 'kilitli'], [item.aktif ? 'Gizle' : 'Geri Aç', 'aktif']].map(([label, key]) => <button key={key} type="button" disabled={writing} onClick={() => changeForum(key === 'kilitli' ? item.kilitli ? 'unlock' : 'lock' : item.aktif ? 'hide' : 'restore',
+                    { konuId: item.id }, previous => ({ ...previous, topics: previous.topics.map(topic => topic.id === item.id ? { ...topic, [key]: !topic[key] } : topic) }))}>{label}</button>)}
                 </div>,
               ] }))} />
             </> : forumTab === 'Bildirimler' ?
               <Table headers={['Konu', 'Neden', 'Durum', 'İşlem']} rows={forum.reports.map(report => ({ id: report.id, cells: [
                 forum.reportTopics.find(item => item.id === report.konu_id)?.baslik || 'Forum içeriği', report.neden, report.durum,
-                <button key="action" type="button" onClick={() => setForum({ ...forum, reports: forum.reports.map(item => item.id === report.id ? { ...item, durum: 'cozuldu' } : item) })}>Çözüldü</button>,
+                <button key="action" type="button" disabled={writing} onClick={() => changeForum('report_resolve', { reportId: report.id },
+                  previous => ({ ...previous, reports: previous.reports.map(item => item.id === report.id ? { ...item, durum: 'cozuldu' } : item) }))}>Çözüldü</button>,
               ] }))} /> :
               <Table headers={['İşlem', 'Tarih']} rows={forum.logs.map(item => ({ id: item.id, cells: [item.eylem, new Date(item.created_at).toLocaleString('tr-TR')] }))} />}
         </Panel>
       </>}
-      {page === 'comments' && <CommentsPage isPublic={source === 'public'} records={details?.comments} profiles={details?.profiles || details?.publicProfiles || []} series={series} onChange={(value, message) => localChange('comments', value, message)} ui={ui} />}
-      {page === 'users' && <UsersPage profiles={details?.profiles} onChange={(value, message) => localChange('profiles', value, message)} ui={ui} />}
-      {page === 'titles' && <TitlesPage records={details?.titles} unlocks={details?.unlocks} profiles={details?.profiles} series={series} onChange={(value, message) => localChange('titles', value, message)} ui={ui} />}
+      {page === 'comments' && <CommentsPage isPublic={source === 'public'} records={details?.comments} profiles={details?.profiles || details?.publicProfiles || []} series={series} busy={writing} onChange={(...args) => changeDetails('comments', ...args)} ui={ui} />}
+      {page === 'users' && <UsersPage profiles={details?.profiles} production={production} busy={writing} onChange={(...args) => changeDetails('profiles', ...args)} ui={ui} />}
+      {page === 'titles' && <TitlesPage records={details?.titles} unlocks={details?.unlocks} profiles={details?.profiles} series={series} busy={writing} onChange={(...args) => changeDetails('titles', ...args)} ui={ui} />}
       {page === 'stats' && <Statistics series={series} categories={catalog.Kategoriler} data={details} ui={ui} />}
       {page === 'reads' && <ReadingReport series={series} data={details} ui={ui} />}
-      {page === 'pages' && <PagesPage pages={sitePages} onChange={(value, message) => { setSitePages(value); setNotice(message) }} ui={ui} />}
+      {page === 'pages' && <PagesPage pages={sitePages} production={production} busy={writing} onChange={saveSitePage} ui={ui} />}
       {['settings', 'social'].includes(page) && <div className={page === 'settings' ? 'kp-split equal' : ''}>
         <Panel title={page === 'settings' ? 'SEO Ayarları' : 'Sosyal Medya Hesapları'}>
-          <form className="kp-form" onSubmit={event => { event.preventDefault(); setNotice('Ayarlar önizlemede kaydedildi.') }}>
+          <form className="kp-form" onSubmit={saveGeneralSettings}>
             {(page === 'settings' ? [['title', 'Site Başlığı'], ['description', 'Meta Açıklaması']] : [['instagram', 'Instagram'], ['twitter', 'Twitter / X'], ['discord', 'Discord'], ['youtube', 'YouTube'], ['facebook', 'Facebook']]).map(([key, label]) => <Field key={key} label={label} type={page === 'social' ? 'url' : 'text'} value={settings[key] || ''} onChange={event => setSettings({ ...settings, [key]: event.target.value })} />)}
-            <button className="kp-primary kp-save" type="submit">Kaydet</button>
+            <button className="kp-primary kp-save" type="submit" disabled={writing}>Kaydet</button>
           </form>
         </Panel>
         {page === 'settings' && <Panel title="Arama Sonucu Önizlemesi"><p>www.konseycomics.com</p><h3 className="kp-result">{settings.title}</h3><p>{settings.description}</p></Panel>}

@@ -28,7 +28,7 @@ function localNotice() {
   return 'Değişiklik yalnızca tasarım önizlemesine uygulandı.'
 }
 
-export function CommentsPage({ records, profiles, series, onChange, isPublic, ui }) {
+export function CommentsPage({ records, profiles, series, onChange, busy, isPublic, ui }) {
   const { Panel, Table, SearchBox, Choice, matches } = ui
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('')
@@ -52,30 +52,30 @@ export function CommentsPage({ records, profiles, series, onChange, isPublic, ui
       return [{ id: row.id, cells: [person(user), <div key="work"><strong>{entry?.title || 'Seri'}</strong><small>{chapter ? 'Bölüm ' + chapter.number : row.bolum_id ? 'Bölüm yorumu' : 'Seri yorumu'}</small></div>, row.icerik,
         row.created_at ? new Date(row.created_at).toLocaleDateString('tr-TR') : '—',
         <div key="actions" className="kp-controls kp-row-actions">{href && <a className="kp-action-link" target="_blank" rel="noreferrer" href={href}>Yoruma Git</a>}
-          {confirm === row.id ? <><button type="button" className="kp-danger" onClick={() => { onChange(records.filter(item => item.id !== row.id && item.ust_yorum_id !== row.id), localNotice()); setConfirm(null) }}>Silmeyi Onayla</button><button type="button" onClick={() => setConfirm(null)}>Vazgeç</button></> : <button type="button" className="kp-danger" onClick={() => setConfirm(row.id)}>Sil</button>}</div>,
+          {confirm === row.id ? <><button type="button" className="kp-danger" disabled={busy} onClick={async () => { if (await onChange(records.filter(item => item.id !== row.id && item.ust_yorum_id !== row.id), localNotice(), { id: row.id })) setConfirm(null) }}>Silmeyi Onayla</button><button type="button" onClick={() => setConfirm(null)}>Vazgeç</button></> : <button type="button" className="kp-danger" onClick={() => setConfirm(row.id)}>Sil</button>}</div>,
       ] }]
     })} />
     </Panel>
   </>
 }
 
-export function UsersPage({ profiles, onChange, ui }) {
+export function UsersPage({ profiles, onChange, busy, production, ui }) {
   const { Panel, SearchBox, Choice, Badge, matches } = ui
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('Tümü')
   const [editing, setEditing] = useState(null)
   const [samples, setSamples] = useState(sampleUsers)
-  const rows = profiles || samples
-  function update(id, patch) {
+  const rows = profiles || (production ? [] : samples)
+  async function update(id, patch) {
     const next = rows.map(item => item.id === id ? { ...item, ...patch } : item)
-    if (profiles) onChange(next, localNotice())
-    else setSamples(next)
+    if (profiles && !(await onChange(next, localNotice(), { id, patch }))) return
+    if (!profiles) setSamples(next)
     setEditing(null)
   }
   return <>
     <TotalCount label="Toplam Kullanıcı" count={profiles?.length} detail={profiles ? null : 'Gerçek toplam için admin oturumu gerekiyor'} />
     <Panel title="Kullanıcı Yönetimi">
-    {!profiles && <p>Örnek hesaplar gösteriliyor. Tüm kullanıcıları görmek için yetkili admin oturumu gerekiyor.</p>}
+    {!profiles && <p>{production ? 'Kullanıcı kayıtları henüz yüklenmedi veya erişilemiyor.' : 'Örnek hesaplar gösteriliyor. Tüm kullanıcıları görmek için yetkili admin oturumu gerekiyor.'}</p>}
     <div className="kp-controls"><SearchBox label="Kullanıcı ara" value={query} onChange={setQuery} />
       <Choice label="Hesap durumu" value={filter} onChange={setFilter} options={['Tümü', 'Aktif', 'Banlı'].map(name => ({ id: name, name }))} />
     </div>
@@ -85,24 +85,24 @@ export function UsersPage({ profiles, onChange, ui }) {
         <div className="kp-user-state"><Badge value={roleLabel(profile.rol)} /><Badge value={profile.askiya_alindi ? 'Banlı' : 'Aktif'} /></div>
         {profile.rol !== 'kurucu' && <div className="kp-row-actions">
           <button type="button" aria-expanded={editing === profile.id} onClick={() => setEditing(editing === profile.id ? null : profile.id)}>Yetkiyi Düzenle</button>
-          <button type="button" className={profile.askiya_alindi ? 'kp-success' : 'kp-danger'} onClick={() => update(profile.id, { askiya_alindi: !profile.askiya_alindi })}>{profile.askiya_alindi ? 'Banı Kaldır' : 'Banla'}</button>
+          <button type="button" disabled={busy} className={profile.askiya_alindi ? 'kp-success' : 'kp-danger'} onClick={() => update(profile.id, { askiya_alindi: !profile.askiya_alindi })}>{profile.askiya_alindi ? 'Banı Kaldır' : 'Banla'}</button>
         </div>}
       </div>
       {editing === profile.id && <form className="kp-controls kp-user-editor" onSubmit={event => { event.preventDefault(); update(profile.id, { rol: new FormData(event.currentTarget).get('role') }) }}>
         <Choice label="Yetki" name="role" initial={profile.rol} options={ROLES.filter(role => role.value !== 'kurucu').map(role => ({ id: role.value, name: role.label }))} />
-        <button type="submit" className="kp-success">Yetkiyi Kaydet</button><button type="button" onClick={() => setEditing(null)}>Vazgeç</button>
+        <button type="submit" disabled={busy} className="kp-success">Yetkiyi Kaydet</button><button type="button" onClick={() => setEditing(null)}>Vazgeç</button>
       </form>}
     </li>)}</ul>
     </Panel>
   </>
 }
 
-export function TitlesPage({ records, unlocks, profiles, series, onChange, ui }) {
+export function TitlesPage({ records, unlocks, profiles, series, onChange, busy, ui }) {
   const { Panel, Field, Table, Choice, Badge } = ui
   const [editing, setEditing] = useState(null)
   const [expanded, setExpanded] = useState(null)
   const byUser = new Map((profiles || []).map(profile => [String(profile.id), profile.kullanici_adi]))
-  function save(event) {
+  async function save(event) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const name = form.get('name').trim()
@@ -113,8 +113,7 @@ export function TitlesPage({ records, unlocks, profiles, series, onChange, ui })
       seri_id: editing.kazanma_tipi === 'series' ? seriesId : null,
       gereken_seviye: editing.kazanma_tipi === 'level' ? Number(form.get('level')) : null, aktif: form.has('active'),
     }
-    onChange(editing.id ? (records || []).map(record => record.id === editing.id ? next : record) : [...(records || []), next], localNotice())
-    setEditing(null)
+    if (await onChange(editing.id ? (records || []).map(record => record.id === editing.id ? next : record) : [...(records || []), next], localNotice(), { record: next, id: editing.id })) setEditing(null)
   }
   const expandedName = records?.find(record => record.id === expanded)?.isim
   return <>
@@ -127,7 +126,7 @@ export function TitlesPage({ records, unlocks, profiles, series, onChange, ui })
         {editing.kazanma_tipi === 'series' ? <Choice label="Seri" name="series" initial={String(editing.seri_id || '')} options={[{ id: '', name: 'Seri seç' }, ...series.map(item => ({ id: String(item.id), name: item.title }))]} searchable />
           : <Field label="Gereken Seviye" name="level" type="number" min="1" defaultValue={editing.gereken_seviye || 1} required />}
         <label className="kp-check"><input type="checkbox" name="active" defaultChecked={editing.aktif} /> Yeni kazanımlara açık</label>
-        <div className="kp-controls"><button type="submit" className="kp-primary">Kaydet</button><button type="button" onClick={() => setEditing(null)}>Vazgeç</button></div>
+        <div className="kp-controls"><button type="submit" disabled={busy} className="kp-primary">Kaydet</button><button type="button" onClick={() => setEditing(null)}>Vazgeç</button></div>
       </form>}
       <Table headers={['Unvan', 'Kazanma Şartı', 'Kazanan', 'Aktif Kullanan', 'Kazanılma Oranı', 'İşlemler']} rows={(records || []).filter(row => row.kazanma_tipi !== 'legacy').map(record => {
         const earned = unlocks?.filter(row => String(row.unvan_id) === String(record.id))
@@ -144,22 +143,21 @@ export function TitlesPage({ records, unlocks, profiles, series, onChange, ui })
   </>
 }
 
-export function PagesPage({ pages, onChange, ui }) {
+export function PagesPage({ pages, onChange, busy, production, ui }) {
   const { Panel, Table, Field, Badge } = ui
   const [editing, setEditing] = useState(null)
   return <Panel title="Sabit Sayfalar">
     <div className="kp-controls"><button type="button" className="kp-primary" onClick={() => setEditing({ yayinda: true })}>Yeni Sayfa</button></div>
-    {editing && <form className="kp-form kp-inline-add" key={editing.id || 'new'} onSubmit={event => {
+    {editing && <form className="kp-form kp-inline-add" key={editing.id || 'new'} onSubmit={async event => {
       event.preventDefault()
       const fields = new FormData(event.currentTarget)
       const page = { id: editing.id || String(Date.now()), baslik: fields.get('name'), slug: fields.get('slug'), icerik: fields.get('content'), yayinda: fields.has('published') }
-      onChange(editing.id ? pages.map(item => item.id === editing.id ? page : item) : [...pages, page], localNotice())
-      setEditing(null)
+      if (await onChange(editing.id ? pages.map(item => item.id === editing.id ? page : item) : [...pages, page], localNotice(), { record: page, id: editing.id })) setEditing(null)
     }}>
-      <Field label="Başlık" name="name" defaultValue={editing.baslik} required /><Field label="Adres Kısaltması" name="slug" defaultValue={editing.slug} required />
+      <Field label="Başlık" name="name" defaultValue={editing.baslik} required /><Field label="Adres Kısaltması" name="slug" defaultValue={editing.slug} pattern="[a-z0-9]+(-[a-z0-9]+)*" readOnly={production && Boolean(editing.id)} required />
       <label>İçerik<textarea name="content" rows="6" defaultValue={editing.icerik} /></label>
       <label className="kp-check"><input type="checkbox" name="published" defaultChecked={editing.yayinda} /> Yayında</label>
-      <div className="kp-controls"><button type="submit" className="kp-primary">Kaydet</button><button type="button" onClick={() => setEditing(null)}>Vazgeç</button></div>
+      <div className="kp-controls"><button type="submit" disabled={busy} className="kp-primary">Kaydet</button><button type="button" onClick={() => setEditing(null)}>Vazgeç</button></div>
     </form>}
     <Table headers={['Sayfa', 'Adres', 'Durum', 'İşlem']} rows={pages.map(item => ({ id: item.id, cells: [item.baslik, '/' + item.slug, <Badge key="state" value={item.yayinda ? 'Yayında' : 'Taslak'} />, <button key="edit" type="button" onClick={() => setEditing(item)}>Düzenle</button>] }))} />
   </Panel>

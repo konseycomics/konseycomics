@@ -64,43 +64,15 @@ export async function POST(req) {
     const goruntulenmeGunu = getTurkeyDateKey()
     const ipHash = hashIp(clientIp)
 
-    const { data: insertedRows, error: insertError } = await adminClient
-      .from('seri_goruntuleme_kayitlari')
-      .upsert(
-        [{ seri_id: seriId, ip_hash: ipHash, goruntulenme_gunu: goruntulenmeGunu }],
-        { onConflict: 'seri_id,ip_hash,goruntulenme_gunu', ignoreDuplicates: true }
-      )
-      .select('id')
-
-    if (insertError) {
-      return NextResponse.json({ error: insertError.message }, { status: 400 })
+    // The log insert and counter increment commit together, including duplicate retries.
+    const { data: counted, error } = await adminClient.rpc('record_content_view_v1', {
+      p_kind: 'series', p_content_id: seriId, p_ip_hash: ipHash, p_day: goruntulenmeGunu,
+    })
+    if (error || typeof counted !== 'boolean') {
+      return NextResponse.json({ error: 'View tracking could not be saved.' }, { status: 503 })
     }
 
-    const yeniKayit = Array.isArray(insertedRows) && insertedRows.length > 0
-
-    if (yeniKayit) {
-      const { data: seriData, error: seriError } = await adminClient
-        .from('seriler')
-        .select('goruntuleme_sayisi')
-        .eq('id', seriId)
-        .maybeSingle()
-
-      if (seriError) {
-        return NextResponse.json({ error: seriError.message }, { status: 400 })
-      }
-
-      const mevcut = Number(seriData?.goruntuleme_sayisi || 0)
-      const { error: updateError } = await adminClient
-        .from('seriler')
-        .update({ goruntuleme_sayisi: mevcut + 1 })
-        .eq('id', seriId)
-
-      if (updateError) {
-        return NextResponse.json({ error: updateError.message }, { status: 400 })
-      }
-    }
-
-    return NextResponse.json({ ok: true, counted: yeniKayit })
+    return NextResponse.json({ ok: true, counted })
   } catch (error) {
     return NextResponse.json({ error: error?.message || 'Series view tracking failed.' }, { status: 500 })
   }

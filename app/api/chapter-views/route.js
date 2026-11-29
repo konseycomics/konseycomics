@@ -64,43 +64,15 @@ export async function POST(req) {
     const goruntulenmeGunu = getTurkeyDateKey()
     const ipHash = hashIp(clientIp)
 
-    const { data: insertedRows, error: insertError } = await adminClient
-      .from('bolum_goruntuleme_kayitlari')
-      .upsert(
-        [{ bolum_id: bolumId, ip_hash: ipHash, goruntulenme_gunu: goruntulenmeGunu }],
-        { onConflict: 'bolum_id,ip_hash,goruntulenme_gunu', ignoreDuplicates: true }
-      )
-      .select('id')
-
-    if (insertError) {
-      return NextResponse.json({ error: insertError.message }, { status: 400 })
+    // The log insert and counter increment commit together, including duplicate retries.
+    const { data: counted, error } = await adminClient.rpc('record_content_view_v1', {
+      p_kind: 'chapter', p_content_id: bolumId, p_ip_hash: ipHash, p_day: goruntulenmeGunu,
+    })
+    if (error || typeof counted !== 'boolean') {
+      return NextResponse.json({ error: 'View tracking could not be saved.' }, { status: 503 })
     }
 
-    const yeniKayit = Array.isArray(insertedRows) && insertedRows.length > 0
-
-    if (yeniKayit) {
-      const { data: bolumData, error: bolumError } = await adminClient
-        .from('bolumler')
-        .select('goruntuleme_sayisi')
-        .eq('id', bolumId)
-        .maybeSingle()
-
-      if (bolumError) {
-        return NextResponse.json({ error: bolumError.message }, { status: 400 })
-      }
-
-      const mevcut = Number(bolumData?.goruntuleme_sayisi || 0)
-      const { error: updateError } = await adminClient
-        .from('bolumler')
-        .update({ goruntuleme_sayisi: mevcut + 1 })
-        .eq('id', bolumId)
-
-      if (updateError) {
-        return NextResponse.json({ error: updateError.message }, { status: 400 })
-      }
-    }
-
-    return NextResponse.json({ ok: true, counted: yeniKayit })
+    return NextResponse.json({ ok: true, counted })
   } catch (error) {
     return NextResponse.json({ error: error?.message || 'Chapter view tracking failed.' }, { status: 500 })
   }

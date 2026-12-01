@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { Eye, Activity, ArrowDown, ArrowUp, GripVertical, BookOpen, ChartNoAxesColumnIncreasing, CheckSquare, Clock, Images, Layers, Plus, Search, CalendarDays, Settings, MessageSquare, Award, Tag, PenLine, Share2, FileText, UserCircle, Users, X, LogOut, ExternalLink } from 'lucide-react'
+import { Trash2, Eye, Activity, ArrowDown, ArrowUp, GripVertical, BookOpen, ChartNoAxesColumnIncreasing, CheckSquare, Clock, Images, Layers, Plus, Search, CalendarDays, Settings, MessageSquare, Award, Tag, PenLine, Share2, FileText, UserCircle, Users, X, LogOut, ExternalLink } from 'lucide-react'
+import { slidePublicationStatus, sliderOrderValues, sliderEditValues } from './slider-state'
 import { roleLabel } from '../../lib/roles'
 import { normalizeArchiveText } from '../../lib/seriesArchive'
 import './preview.css'
@@ -439,7 +440,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
   const librarySeries = series.filter(item => matches(item.title, query)
     && (status === 'Tümü' || item.status === status || (status === 'Taslak' && item.publication === 'taslak') || (status === 'Planlandı' && item.publication === 'planlandi'))
     && (!categoryFilter || categoryBySeries.get(item.id) === categoryFilter)).sort((a,b) => seriesSort === 'En Çok Görüntülenen' ? (b.reads || 0)-(a.reads || 0) || a.title.localeCompare(b.title,'tr') : seriesSort === 'A → Z' ? a.title.localeCompare(b.title,'tr') : (seriesSort === 'Yeni → Eski' ? -1 : 1) * ((Date.parse(a.createdAt) || 0)-(Date.parse(b.createdAt) || 0)))
-  const slide = slides.find(item => item.id === slideId)
+  const slide = slides.find(item => String(item.id) === String(slideId)) || slides[0]
   const homepageSlide = savedSlides.find(item => item.live && (!item.original?.baslangic_tarihi || Date.parse(item.original.baslangic_tarihi)<=Date.now()) && (!item.original?.bitis_tarihi || Date.parse(item.original.bitis_tarihi)>Date.now()))
   const [previewTime, setPreviewTime] = useState(() => Date.now())
   useEffect(() => {
@@ -683,37 +684,70 @@ export default function DesignPreview({ production = false, sections = {}, onExi
   }
 
   const slideDrag = useRef(null)
-  const [savingSlides, setSavingSlides] = useState(false)
-  async function saveSlides(event) {
+  const [slideWrite, setSlideWrite] = useState(null)
+  const slideWriteLock = useRef(false)
+  const [slideDeleteId, setSlideDeleteId] = useState(null)
+  const savingSlides = slideWrite !== null
+
+  async function persistSliderValues(values) {
+    const { data: current, error: readError } = await supabase.from('site_ayarlari').select('deger,guncellendi_at').eq('anahtar','anasayfa_hero_slider').maybeSingle()
+    if (readError) throw readError
+    const previous = savedSlides.map(item => item.original).filter(Boolean)
+    if (JSON.stringify(current?.deger ?? []) !== JSON.stringify(previous)) throw new Error('Slider başka bir oturumda değişti. Kaydetmeden önce paneli yenile.')
+    const payload = { anahtar:'anasayfa_hero_slider', deger:values, guncellendi_at:new Date().toISOString() }
+    const query = current
+      ? supabase.from('site_ayarlari').update(payload).eq('anahtar',payload.anahtar)[current.guncellendi_at == null ? 'is' : 'eq']('guncellendi_at',current.guncellendi_at)
+      : supabase.from('site_ayarlari').insert(payload)
+    const { error } = await query.select('anahtar').single()
+    if (error) throw error
+  }
+
+  async function saveSlides(event, mode = 'slide') {
     event?.preventDefault()
-    if (savingSlides) return
-    if (!production) { setSavedSlides(slides); setNotice('Slaytlar önizlemede kaydedildi.'); return }
-    setSavingSlides(true)
+    if (slideWriteLock.current || (mode === 'slide' && !slide)) return
+    slideWriteLock.current = true; setSlideWrite(mode)
+    const selected = slide
     try {
-      const { data: current, error: readError } = await supabase.from('site_ayarlari').select('deger,guncellendi_at').eq('anahtar','anasayfa_hero_slider').maybeSingle()
-      if (readError) throw readError
-      const previous = savedSlides.map(item => item.original).filter(Boolean)
-      if (JSON.stringify(current?.deger ?? []) !== JSON.stringify(previous)) throw new Error('Vitrin başka bir oturumda değişti. Kaydetmeden önce paneli yenile.')
-      const values = []
-      for (const item of slides) {
-        const upload = (file, url) => file ? uploadAdminImage(file, {bucket:'site',prefix:'hero'}) : Promise.resolve(url || '')
-        values.push({
-          ...item.original, id:item.original?.id || String(item.id),
-          seri_id:item.seriesId || null, baslik:item.title, aciklama:item.description || '', badge:item.badge || '',
-          buton1_metin:item.action || '', buton1_link:item.link || '', aktif:item.live,
-          kapak_url:await upload(item.coverFile,item.cover), arka_plan_url:await upload(item.backgroundFile,item.background), arka_plan_zoom:item.zoom || 1, arka_plan_x:item.x ?? 50, arka_plan_y:item.y ?? 50,
-        })
+      let selectedValue
+      let selectedSaved
+      if (mode === 'slide') {
+        const upload = (file,url) => production && file ? uploadAdminImage(file,{bucket:'site',prefix:'hero'}) : Promise.resolve(url || '')
+        selectedValue = {
+          ...selected.original, id:selected.original?.id || String(selected.id),
+          seri_id:selected.seriesId || null, baslik:selected.title, aciklama:selected.description || '', badge:selected.badge || '',
+          buton1_metin:selected.action || '',buton1_link:selected.link || '',aktif:selected.live,
+          kapak_url:await upload(selected.coverFile,selected.cover),arka_plan_url:await upload(selected.backgroundFile,selected.background),
+          arka_plan_zoom:selected.zoom || 1,arka_plan_x:selected.x ?? 50,arka_plan_y:selected.y ?? 50,
+        }
+        selectedSaved = {...selected,original:selectedValue,cover:selectedValue.kapak_url,background:selectedValue.arka_plan_url,coverFile:null,backgroundFile:null}
       }
-      const payload = { anahtar:'anasayfa_hero_slider', deger:values, guncellendi_at:new Date().toISOString() }
-      const query = current
-        ? supabase.from('site_ayarlari').update(payload).eq('anahtar',payload.anahtar)[current.guncellendi_at == null ? 'is' : 'eq']('guncellendi_at',current.guncellendi_at)
-        : supabase.from('site_ayarlari').insert(payload)
-      const { error } = await query.select('anahtar').single()
-      if (error) throw error
-      const next = slides.map((item,i) => ({...item, original:values[i], cover:values[i].kapak_url, background:values[i].arka_plan_url, coverFile:null, backgroundFile:null}))
-      setSlides(next); setSavedSlides(next); setNotice('Vitrin kaydedildi.')
-    } catch (error) { setNotice('Vitrin kaydedilemedi: ' + error.message) }
-    finally { setSavingSlides(false) }
+      const values = mode === 'order' ? sliderOrderValues(slides,savedSlides) : sliderEditValues(savedSlides,selected,selectedValue)
+      if (production) await persistSliderValues(values)
+      const nextSaved = values.map(value => {
+        const source = selectedSaved && value === selectedValue ? selectedSaved
+          : savedSlides.find(item => item.original === value || (value.id != null && String(item.original?.id) === String(value.id)))
+        return {...source,original:value}
+      })
+      setSavedSlides(nextSaved)
+      setSlides(previous => previous.map(item => mode === 'slide' && String(item.id) === String(selected.id) ? selectedSaved : item))
+      setNotice(mode === 'order' ? 'Slayt sıralaması kaydedildi.' : 'Seçili slayt kaydedildi.')
+    } catch(error) { setNotice('Slider kaydedilemedi: ' + error.message) }
+    finally { slideWriteLock.current = false; setSlideWrite(null) }
+  }
+
+  async function deleteSlide(id) {
+    if (slideWriteLock.current) return
+    slideWriteLock.current = true; setSlideWrite('delete')
+    try {
+      const target = slides.find(item => String(item.id) === String(id))
+      const nextSaved = savedSlides.filter(item => String(item.id) !== String(id))
+      if (production && target?.original) await persistSliderValues(nextSaved.map(item => item.original))
+      const remaining = slides.filter(item => String(item.id) !== String(id))
+      setSavedSlides(nextSaved);setSlides(remaining)
+      if (String(slideId) === String(id)) setSlideId(remaining[0]?.id ?? null)
+      setSlideDeleteId(null);setNotice('Slayt silindi.')
+    } catch(error) { setNotice('Slayt silinemedi: ' + error.message) }
+    finally { slideWriteLock.current = false;setSlideWrite(null) }
   }
 
   function moveSlide(id, offset) {
@@ -989,28 +1023,30 @@ export default function DesignPreview({ production = false, sections = {}, onExi
           <section className="kp-panel kp-slider-list">
             <strong>Site Önizlemesi</strong>
             <SiteHero item={slide} onPosition={updateSlide} />
-            <ul className="kp-slide-rows" aria-label="Slayt sırası">{slides.map((item, index) => <li key={item.id} draggable onDragStart={event => { slideDrag.current = item.id; event.dataTransfer.setData('text/plain', String(item.id)) }} onDragOver={event => event.preventDefault()} onDrop={event => {
+            <ul className="kp-slide-rows" aria-label="Slayt sırası">{slides.map((item, index) => <li key={item.id} draggable={!savingSlides} onDragStart={event => { slideDrag.current = item.id; event.dataTransfer.setData('text/plain', String(item.id)) }} onDragOver={event => event.preventDefault()} onDrop={event => {
               event.preventDefault()
               const from = slides.findIndex(value => value.id === slideDrag.current)
               if (from < 0) return
               const next = [...slides]; const [moved] = next.splice(from, 1); next.splice(index, 0, moved); setSlides(next); slideDrag.current = null
             }}>
               <button type="button" className="kp-slide-select" aria-pressed={item.id === slideId} onClick={() => setSlideId(item.id)}>
-                <Picture src={item.background || item.cover} wide /><span><strong>{item.title}</strong><Badge value={!item.live ? 'Pasif' : Date.parse(item.original?.baslangic_tarihi)>Date.now() ? 'Planlandı' : 'Yayında'} /></span>
+                <Picture src={item.background || item.cover} wide /><span><strong>{item.title}</strong><Badge value={item.original ? slidePublicationStatus(item,previewTime) : 'Taslak'} /></span>
               </button>
               <div className="kp-order-actions">
-                <button type="button" aria-label={item.title + ' yukarı taşı'} disabled={index === 0} onClick={() => moveSlide(item.id, -1)}><ArrowUp size={16} /></button>
-                <button type="button" aria-label={item.title + ' aşağı taşı'} disabled={index === slides.length - 1} onClick={() => moveSlide(item.id, 1)}><ArrowDown size={16} /></button>
+                <button type="button" aria-label={item.title + ' yukarı taşı'} disabled={index === 0 || savingSlides} onClick={() => moveSlide(item.id, -1)}><ArrowUp size={16} /></button>
+                <button type="button" aria-label={item.title + ' aşağı taşı'} disabled={index === slides.length - 1 || savingSlides} onClick={() => moveSlide(item.id, 1)}><ArrowDown size={16} /></button>
+                <button type="button" className="kp-danger" aria-label={item.title + ' slaytını sil'} disabled={savingSlides} onClick={() => setSlideDeleteId(item.id)}><Trash2 size={16} /></button>
               </div>
+              {slideDeleteId === item.id && <div className="kp-slider-delete"><span>Bu slayt silinsin mi?</span><button type="button" className="kp-danger" disabled={savingSlides} onClick={() => deleteSlide(item.id)}>{slideWrite === 'delete' ? 'Siliniyor…' : 'Silmeyi Onayla'}</button><button type="button" disabled={savingSlides} onClick={() => setSlideDeleteId(null)}>Vazgeç</button></div>}
             </li>)}</ul>
-            <button type="button" className="kp-success kp-slider-button" disabled={savingSlides} onClick={() => saveSlides()}>Sıralamayı Kaydet</button>
-            <button type="button" className="kp-success kp-slider-button" onClick={() => {
+            <button type="button" className="kp-success kp-slider-button" disabled={savingSlides} onClick={() => saveSlides(null,'order')}>{slideWrite === 'order' ? 'Sıralama Kaydediliyor…' : 'Sıralamayı Kaydet'}</button>
+            <button type="button" className="kp-success kp-slider-button" disabled={savingSlides} onClick={() => {
               const id = demoId()
               setSlides(previous => [...previous, { id, title: 'Yeni slayt', link: '', live: false }])
               setSlideId(id)
             }}><Plus size={18} /> Slayt Ekle</button>
           </section>
-          {slide && <form className="kp-panel kp-form kp-slider-edit" onSubmit={saveSlides}><h2>Seçili Slaytı Düzenle</h2>
+          {slide && <form className="kp-panel kp-form kp-slider-edit" onSubmit={saveSlides}><h2>Seçili Slaytı Düzenle</h2><fieldset className="kp-slider-fields" disabled={savingSlides}>
             <Choice label="Seri Seç" value={String(slide.seriesId || '')} options={series.map(item => ({ id: String(item.id), name: item.title }))} onChange={selectSlideSeries} searchable />
             <Field label="Başlık" value={slide.title || ''} onChange={event => updateSlide({ title: event.target.value })} required />
             <label>Açıklama<textarea value={slide.description || ''} rows="3" onChange={event => updateSlide({ description: event.target.value })} /></label>
@@ -1024,8 +1060,12 @@ export default function DesignPreview({ production = false, sections = {}, onExi
             <Field label="Bağlantı" value={slide.link || ''} onChange={event => updateSlide({ link: event.target.value })} />
             <ImageUpload label="Slayt Kapağını Değiştir" images={slide.cover ? [{ name: 'Kapak', src: slide.cover, file:slide.coverFile }] : []} onChange={images => updateSlide({ cover: images[0]?.src,coverFile:images[0]?.file })} />
             <ImageUpload label="Slayt Bannerını Değiştir" images={slide.background ? [{ name: 'Banner', src: slide.background, file:slide.backgroundFile }] : []} onChange={images => updateSlide({ background: images[0]?.src,backgroundFile:images[0]?.file })} wide />
-            <label className="kp-check"><input type="checkbox" checked={slide.live} onChange={event => updateSlide({ live: event.target.checked })} /> Yayında</label>
-            <button type="submit" className="kp-success kp-slider-button" disabled={savingSlides}>{savingSlides ? 'Kaydediliyor…' : 'Kaydet'}</button>
+            <div className="kp-slider-publication"><strong>Yayın Durumu</strong><Badge value={slide.original ? slidePublicationStatus(slide,previewTime) : 'Taslak'} />
+              {slide.original?.baslangic_tarihi && <small>Yayın: {new Date(slide.original.baslangic_tarihi).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})}</small>}
+            </div>
+            <label className="kp-check"><input type="checkbox" checked={slide.live} disabled={savingSlides} onChange={event => updateSlide({ live: event.target.checked })} /> Slayt Etkin</label>
+            {slidePublicationStatus(slide,previewTime) === 'Planlandı' && <small>Etkin slayt, planlanan yayın saatinde sitede görünür.</small>}
+            <button type="submit" className="kp-success kp-slider-button" disabled={savingSlides}>{slideWrite === 'slide' ? 'Kaydediliyor…' : 'Kaydet'}</button></fieldset>
           </form>}
         </div>
       </>}

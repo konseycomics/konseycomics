@@ -64,3 +64,9 @@ test('chapters without pages retain their legacy embed and tolerate missing disp
   assert.deepEqual(data.settings, {})
   assert.equal(data.chapter.drive_link, chapter.drive_link)
 })
+
+test('reader navigation never links to scheduled future chapters from the public series listing', async () => {
+  const future={id:'future',sayi:2,yayin_durumu:'planlandi',yayin_tarihi:'2099-01-01T00:00:00Z'}
+  const data=await loadPublicReaderData(database(),{...payload,chapters:[chapter,future]},1)
+  assert.deepEqual(data.chapters,[chapter])
+})

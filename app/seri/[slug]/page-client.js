@@ -7,11 +7,13 @@ import Footer from '../../components/Footer'
 import SeriPuan from '../../components/SeriPuan'
 import YorumSistemi from '../../components/YorumSistemi'
 import Link from 'next/link'
+import { isPublished } from '../../lib/seoRules'
+import { isScheduledChapter, listedSeriesChapters, loadSeriesChapterListing } from '../../lib/chapterPublication'
 import { trackSeriesFavoriteAndUnlock } from '../../lib/unvanClient'
 
 function tarih(dateStr) {
   if (!dateStr) return ''
-  return new Date(dateStr).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' })
+  return new Date(dateStr).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric', timeZone:'Europe/Istanbul' })
 }
 
 function formatCount(value) {
@@ -31,6 +33,8 @@ function formatBolumEkip(chapter) {
 
 export default function SeriDetay({ initialData }) {
   const { slug } = useParams()
+  const [publicationTime, setPublicationTime] = useState(() => Date.now())
+  useEffect(() => { const timer=setInterval(() => setPublicationTime(Date.now()),15000); return () => clearInterval(timer) }, [])
   const [seri, setSeri] = useState(initialData?.series || null)
   const [bolumler, setBolumler] = useState(initialData?.chapters || [])
   const [yazarlar, setYazarlar] = useState(initialData?.authors || [])
@@ -65,10 +69,7 @@ export default function SeriDetay({ initialData }) {
         }).catch(() => {})
 
         const [b, y, c, t, detay, onerilen, unvanlar, eserSahibiRes] = await Promise.all([
-          supabase.from('bolumler')
-            .select('*, cevirmen:ekip!cevirmen_id(isim), balonlama:ekip!balonlama_id(isim), grafik:ekip!grafik_id(isim)')
-            .eq('seri_id', seriData.id)
-            .order('sayi'),
+          loadSeriesChapterListing(supabase, seriData.id),
           supabase.from('seri_yazarlar').select('yazarlar(isim)').eq('seri_id', seriData.id),
           supabase.from('seri_cizerler').select('cizerler(isim)').eq('seri_id', seriData.id),
           seriData.turler?.length > 0
@@ -92,7 +93,7 @@ export default function SeriDetay({ initialData }) {
             : Promise.resolve({ data: null }),
         ])
 
-        setBolumler(b.data || [])
+        setBolumler(b || [])
         setYazarlar(y.data?.map(item => item.yazarlar?.isim).filter(Boolean) || [])
         setCizerler(c.data?.map(item => item.cizerler?.isim).filter(Boolean) || [])
         setTurler(t.data?.map(item => item.isim) || [])
@@ -137,7 +138,7 @@ export default function SeriDetay({ initialData }) {
       setLoading(false)
     }
 
-    fetchData()
+    fetchData().catch(() => setLoading(false))
   }, [slug])
 
   async function listeGuncelle(durum) {
@@ -191,8 +192,11 @@ export default function SeriDetay({ initialData }) {
   const heroBackground = detayAyar.arka_plan_url || seri.hero_gorsel_url || seri.arkaplan_url || seri.kapak_url || '/demo/hero.jpg'
   const heroBackgroundFit = detayAyar.arka_plan_fit || 'cover'
   const heroBackgroundPosition = `${detayAyar.arka_plan_x ?? 50}% ${detayAyar.arka_plan_y ?? 50}%`
-  const ilkBolum = bolumler[0]
-  const sonBolum = bolumler[bolumler.length - 1]
+  const listelenenBolumler = listedSeriesChapters(bolumler, publicationTime)
+  const yayindakiBolumler = listelenenBolumler.filter(chapter => isPublished(chapter,publicationTime))
+  const ilkBolum = yayindakiBolumler[0]
+  const sonBolum = yayindakiBolumler[yayindakiBolumler.length - 1]
+  const devamEdilebilir = sonOkunan && yayindakiBolumler.some(chapter => chapter.sayi === sonOkunan.sayi)
   const gosterilenTurler = turler.length > 0 ? turler.slice(0, 4) : (seri.kategoriler?.isim ? [seri.kategoriler.isim] : [])
 
   const listeDurumlari = [
@@ -323,6 +327,8 @@ export default function SeriDetay({ initialData }) {
             align-items: end;
             margin-bottom: 16px;
           }
+          .seri-planned-badge { padding:3px 8px; border-radius:6px; background:#17354e; color:#b9defb; font-size:11px; font-weight:700; }
+          .seri-row-scheduled {cursor:default;}
           .seri-row {
             display: grid;
             grid-template-columns: 42px 52px minmax(0, 1fr) auto;
@@ -363,7 +369,9 @@ export default function SeriDetay({ initialData }) {
               grid-template-columns: 1fr !important;
               gap: 6px !important;
             }
-            .seri-row {
+            .seri-planned-badge { padding:3px 8px; border-radius:6px; background:#17354e; color:#b9defb; font-size:11px; font-weight:700; }
+          .seri-row-scheduled {cursor:default;}
+          .seri-row {
               grid-template-columns: 42px 44px minmax(0, 1fr) !important;
             }
             .seri-row-date {
@@ -443,7 +451,7 @@ export default function SeriDetay({ initialData }) {
                   </div>
                   <div className="seri-stat-item">
                     <span style={{ opacity: 0.8 }}>↻</span>
-                    <span>Güncellendi {tarih(sonBolum?.created_at)}</span>
+                    {sonBolum && <span>Güncellendi {tarih(sonBolum.yayin_tarihi || sonBolum.created_at)}</span>}
                   </div>
                 </div>
 
@@ -460,8 +468,8 @@ export default function SeriDetay({ initialData }) {
                 )}
 
                 <div className="seri-actions">
-                  {bolumler.length > 0 && (
-                    sonOkunan ? (
+                  {yayindakiBolumler.length > 0 && (
+                    devamEdilebilir ? (
                       <Link href={`/oku/${slug}/${sonOkunan.sayi}`} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: '250px', padding: '16px 24px', background: '#fff', color: '#111', fontSize: '13px', fontWeight: 800, borderRadius: '14px', textDecoration: 'none', letterSpacing: '0.8px', textTransform: 'uppercase', boxShadow: '0 12px 30px rgba(255,255,255,0.08)' }}>
                         Kaldığın Yerden Devam Et
                       </Link>
@@ -511,20 +519,24 @@ export default function SeriDetay({ initialData }) {
                   Bölümler
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '1.2px' }}>
-                  {bolumler.length} bölüm
+                  {listelenenBolumler.length} bölüm
                 </div>
               </div>
 
-              {bolumler.length === 0 ? (
+              {listelenenBolumler.length === 0 ? (
                 <div style={{ padding: '20px 0', color: 'var(--text-muted)', fontSize: '14px' }}>
                   Henüz bölüm eklenmemiş.
                 </div>
-              ) : bolumler.map(ch => {
+              ) : listelenenBolumler.map(ch => {
                 const bolumEkip = formatBolumEkip(ch)
+                const scheduled = isScheduledChapter(ch, publicationTime)
+                const Row = scheduled ? 'div' : Link
+                const publicationDate = ch.yayin_tarihi || ch.created_at
+                const dateLabel = scheduled ? new Date(publicationDate).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'medium',timeStyle:'short'}) : tarih(publicationDate)
 
                 return (
-                  <Link key={ch.id} href={`/oku/${slug}/${ch.sayi}`} style={{ textDecoration: 'none' }}>
-                    <div className="seri-row">
+                  <Row key={ch.id} {...(scheduled ? {'aria-disabled':true} : {href:`/oku/${slug}/${ch.sayi}`})} style={{ textDecoration: 'none' }}>
+                    <div className={scheduled ? "seri-row seri-row-scheduled" : "seri-row"}>
                       <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '34px', color: '#6a6a64', lineHeight: 1, textAlign: 'right' }}>
                         {ch.sayi}
                       </div>
@@ -540,14 +552,15 @@ export default function SeriDetay({ initialData }) {
                           <span style={{ fontSize: '16px', color: '#fff', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {ch.baslik}
                           </span>
-                          {sonOkunan?.sayi === ch.sayi && (
+                          {scheduled && <span className="seri-planned-badge">Planlandı</span>}
+                          {!scheduled && sonOkunan?.sayi === ch.sayi && (
                             <span style={{ padding: '3px 8px', background: '#dbeafe', color: '#1e40af', borderRadius: '999px', fontSize: '10px', fontWeight: 700 }}>
                               KALDIĞIN YER
                             </span>
                           )}
                         </div>
                         <div style={{ fontSize: '12px', color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
-                          Yüklendi {tarih(ch.created_at)}
+                          {scheduled ? 'Yayımlanacak' : 'Yayımlandı'} {dateLabel}
                         </div>
                         {bolumEkip ? (
                           <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '6px', lineHeight: 1.5 }}>
@@ -556,11 +569,11 @@ export default function SeriDetay({ initialData }) {
                         ) : null}
                       </div>
                       <div className="seri-row-date" style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--text-light)', fontSize: '13px', flexShrink: 0 }}>
-                        <span>{tarih(ch.created_at)}</span>
-                        <span>→</span>
+                        <span>{dateLabel}</span>
+                        {!scheduled && <span>→</span>}
                       </div>
                     </div>
-                  </Link>
+                  </Row>
                 )
               })}
 

@@ -13,7 +13,7 @@ export async function loadPublicReaderData(db, payload, number) {
   return {
     series: payload.series,
     chapter: { ...chapterResult.data, seriBaslik: payload.series.baslik },
-    chapters: payload.chapters,
+    chapters: payload.chapters.filter(row => isPublished(row)),
     pages: (pagesResult.data || []).map(row => row.gorsel_url).filter(Boolean),
     settings: settingsResult.data?.deger?.[String(payload.series.id)] || {},
   }

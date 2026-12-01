@@ -309,3 +309,9 @@
 @media(max-width:600px){.kp-user-main{grid-template-columns:1fr}.kp-user-created{white-space:normal}}
 
 .kp-card-badges {display:flex;gap:6px;flex-wrap:wrap;}
+
+.kp-slider-delete {grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px;background:#29191e;border-radius:8px;}
+.kp-slider-publication {display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.kp-slider-publication small {width:100%;}
+
+.kp-slider-fields {display:grid;gap:14px;border:0;margin:0;padding:0;min-width:0;}

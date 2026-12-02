@@ -53,3 +53,9 @@ Owner authorized publishing the existing tested Cloudflare application on the ma
 - No paid Workers plan, new paid service, payment change or R2 cancellation. Existing R2 remains usage-billed, including potential overages. Supabase remains Free.
 - Workers Free request/CPU limits are still real and production traffic capacity is not guaranteed by these tests. Prior account-level CPU P90 was 32 ms, not attributed to this Worker; no error was shown there. Keep monitoring actual live usage rather than asserting capacity certainty.
 - Preserve R2 backups and all production data. In an application regression prefer a previous known-good Worker version, which keeps zone routing. To revert hosting, restore both web DNS proxy statuses to DNS-only; old Vercel service may still be paused, so confirm it is usable before any rollback.
+
+### Recoverable series/chapter removal (2026-12-02)
+
+Apply `supabase/admin_content_trash_v1.sql` before deploying the admin trash UI. It adds deletion timestamps and the previous publication status, restricts public reads, installs admin-only trash/restore RPCs, and patches the safe public chapter metadata function. No content is removed by this migration.
+
+The admin moves series or chapters to **Seriler → Çöp Kutusu**. Series removal also hides its chapters; independently trashed chapters stay hidden when their parent is restored. Linked slider entries are disabled and retain their prior state for restoration. Covers, uploaded pages, download links, and reading counters remain stored. Deleted chapter numbers remain reserved; restore the chapter to reuse its original number. Restore through the UI rather than clearing timestamps manually, so publication status and linked slider state are restored together.

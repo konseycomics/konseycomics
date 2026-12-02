@@ -1,6 +1,7 @@
 const key = item => String(item.id)
 
 export function slidePublicationStatus(slide, now = Date.now()) {
+  if (slide?.original?.cop_kutusu_id) return 'Çöp Kutusunda'
   if (!slide?.live) return 'Pasif'
   if (Date.parse(slide.original?.baslangic_tarihi) > now) return 'Planlandı'
   if (Date.parse(slide.original?.bitis_tarihi) <= now) return 'Süresi Doldu'

@@ -29,13 +29,17 @@ export async function loadPreviewData({ requireStaff = false } = {}) {
   const admin = canUseStaffPrivileges(profile) && canManageSection(profile.rol, 'seriler')
   if (requireStaff && !admin) throw new Error('Yönetim yetkisi doğrulanamadı.')
   const db = admin ? supabase : publicBrowser
-  const rows = (table, fields, order = 'id') => fetchAllRows(db.from(table).select(fields).order(order).order('id'))
+  const rows = (table, fields, order = 'id') => {
+    let query = db.from(table).select(fields)
+    if (table === 'seriler') query = query.is('silindi_at',null)
+    return fetchAllRows(query.order(order).order('id'))
+  }
   const siteSettings = admin && canManageSection(profile.rol, 'anasayfa')
     ? db.from('site_ayarlari').select('anahtar,deger').order('anahtar')
     : db.from('site_ayarlari').select('anahtar,deger').in('anahtar', ['anasayfa_hero_slider', 'seri_detay_vitrin', 'sosyal_medya']).order('anahtar')
   const [series, chapters, authors, artists, categories, genres, credits, artwork, team, settings] = await Promise.all([
     rows('seriler', 'id,created_at,baslik,slug,ozet,kapak_url,arkaplan_url,durum,tur,yil,kategori_id,turler,one_cikan,goruntuleme_sayisi,yayin_durumu,yayin_tarihi,kategori,kategoriler(isim)', 'baslik'),
-    rows('bolumler', 'id,seri_id,sayi,baslik,kapak_url,yayin_durumu,yayin_tarihi,drive_link,indirme_link,pdf_indirme_link,cbr_indirme_link,cevirmen_id,balonlama_id,grafik_id,goruntuleme_sayisi'),
+    rows('bolumler', 'id,seri_id,sayi,baslik,kapak_url,silindi_at,yayin_durumu,yayin_tarihi,drive_link,indirme_link,pdf_indirme_link,cbr_indirme_link,cevirmen_id,balonlama_id,grafik_id,goruntuleme_sayisi'),
     rows('yazarlar', 'id,isim,biyografi,fotograf_url', 'isim'),
     rows('cizerler', 'id,isim,biyografi,fotograf_url', 'isim'),
     rows('kategoriler', 'id,isim,resim_url', 'isim'),
@@ -45,7 +49,7 @@ export async function loadPreviewData({ requireStaff = false } = {}) {
     rows('ekip', 'id,isim,avatar_url,profil_id', 'isim').catch(() => []),
     fetchAllRows(siteSettings).catch(() => []),
   ])
-  const bySeries = group(admin ? chapters : chapters.filter(row => isPublished(row)), 'seri_id')
+  const bySeries = group(chapters.filter(row => !row.silindi_at && (admin || isPublished(row))), 'seri_id')
   const byAuthor = group(credits, 'seri_id')
   const byArtist = group(artwork, 'seri_id')
   const crew = new Map(team.map(item => [String(item.id), item.isim]))
@@ -81,7 +85,7 @@ export async function loadPreviewData({ requireStaff = false } = {}) {
       const id = String(item.id)
       return {
         id, title: item.baslik, slug: item.slug, description: item.ozet, cover: item.kapak_url, background: values.seri_detay_vitrin?.[id]?.arka_plan_url || item.arkaplan_url,
-        storedStatus:item.durum, createdAt:item.created_at,
+        storedStatus:item.durum, createdAt:item.created_at, nextChapterNumber:Math.max(0,...chapters.filter(row => String(row.seri_id)===id).map(row => Number(row.sayi)||0))+1,
         publication: isPublished(item) ? 'yayinda' : item.yayin_durumu, publishedAt: item.yayin_tarihi,
         status: ({ 'Devam Eden': 'Devam Ediyor', 'Askıya Alındı': 'Ara Verildi' }[item.durum] || item.durum || 'Devam Ediyor'),
         format: item.tur === 'tek' ? 'Tek Sayılık' : 'Seri', year: item.yil, category: item.kategori_id == null ? '' : String(item.kategori_id), categoryName: archiveCategory(item),
@@ -186,4 +190,8 @@ export async function saveWorkspaceTask(task, team) {
   const { data, error } = await query.select('id,seri_id,bolum_no,sorumlu_id,baslik,asama,teslim_tarihi').single()
   if (error) throw error
   return workspaceTask(data, team)
+}
+
+export async function loadContentTrash() {
+  return fetchAllRows(supabase.rpc('admin_content_trash_list_v1', {}, { get:true }).order('deleted_at',{ascending:false}).order('id'))
 }

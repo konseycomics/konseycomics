@@ -19,9 +19,9 @@ test('public chapter listing exposes only safe metadata, keeps draft parents/cha
  const {PGlite}=await import(process.env.PGLITE_MODULE);const db=new PGlite();try{
  await db.exec(`create role anon;create role authenticated;create role service_role;
  create table ekip(id uuid primary key,isim text);
- create table seriler(id uuid primary key,yayin_durumu text,yayin_tarihi timestamptz);
- create table bolumler(id uuid primary key,seri_id uuid,sayi integer,baslik text,kapak_url text,created_at timestamptz default now(),yayin_durumu text,yayin_tarihi timestamptz,cevirmen_id uuid,balonlama_id uuid,grafik_id uuid,drive_link text);
- insert into seriler values('00000000-0000-4000-8000-000000000001','yayinda',null),('00000000-0000-4000-8000-000000000002','taslak',null);
+ create table seriler(id uuid primary key,silindi_at timestamptz,yayin_durumu text,yayin_tarihi timestamptz);
+ create table bolumler(id uuid primary key,silindi_at timestamptz,seri_id uuid,sayi integer,baslik text,kapak_url text,created_at timestamptz default now(),yayin_durumu text,yayin_tarihi timestamptz,cevirmen_id uuid,balonlama_id uuid,grafik_id uuid,drive_link text);
+ insert into seriler(id,yayin_durumu,yayin_tarihi) values('00000000-0000-4000-8000-000000000001','yayinda',null),('00000000-0000-4000-8000-000000000002','taslak',null);
  insert into bolumler(id,seri_id,sayi,baslik,yayin_durumu,yayin_tarihi,drive_link) values
  ('00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000001',5,'Planned','planlandi','2099-01-01','SECRET'),
  ('00000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000000001',6,'Draft','taslak',null,'SECRET'),

@@ -10,7 +10,7 @@ import { normalizeArchiveText } from '../../lib/seriesArchive'
 import './preview.css'
 import { Statistics, ReadingReport } from './reports'
 import { CommentsPage, UsersPage, TitlesPage, PagesPage } from './management'
-import { loadPreviewData, loadPreviewPages, loadPreviewAdminDetails, loadPreviewPublicDetails, loadPreviewForum, loadWorkspaceTasks, saveWorkspaceTask } from './preview-data'
+import { loadContentTrash, loadPreviewData, loadPreviewPages, loadPreviewAdminDetails, loadPreviewPublicDetails, loadPreviewForum, loadWorkspaceTasks, saveWorkspaceTask } from './preview-data'
 import { supabase } from '../../lib/supabase'
 import { uploadAdminImage } from '../ui'
 import { writeCatalog, writeCommentRemoval, writeProfile, writeTitle, writeSetting, writeSeo, writePage, writeForumAction } from './workspace-actions'
@@ -343,6 +343,13 @@ export default function DesignPreview({ production = false, sections = {}, onExi
   const [pageLoad, setPageLoad] = useState('idle')
   const pageRequest = useRef(0)
   const [series, setSeries] = useState(initialSeries)
+  const [trashView, setTrashView] = useState(false)
+  const [trashRecords, setTrashRecords] = useState([])
+  const [trashLoad, setTrashLoad] = useState('loading')
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [contentBusy, setContentBusy] = useState(false)
+  const contentLock = useRef(false)
+  const deleteRegion = useRef(null)
   const [selectedId, setSelectedId] = useState(null)
   const [tab, setTab] = useState('')
   const [query, setQuery] = useState('')
@@ -487,6 +494,8 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     setCatalogEditor(null)
     setTaskEditor(null)
     setSelectedId(null)
+    setTrashView(false)
+    setDeleteTarget(null)
     setTab(next === 'team' ? 'Görevler' : '')
     resetFilters()
     setNotice('')
@@ -510,7 +519,55 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     } finally { setSavingTask(false) }
   }
 
+  useEffect(() => { if (deleteTarget) deleteRegion.current?.focus() }, [deleteTarget])
+  useEffect(() => {
+    if (!production || page !== 'series' || selectedId != null || !trashView) return
+    let active = true
+    setTrashLoad('loading')
+    loadContentTrash().then(rows => { if (active) {setTrashRecords(rows);setTrashLoad('ready')} })
+      .catch(() => {if(active) setTrashLoad('error')})
+    return () => {active=false}
+  }, [production,page,selectedId,trashView])
+
+  async function changeContentTrash(target, action) {
+    if (contentLock.current) return
+    contentLock.current=true;setContentBusy(true)
+    let committed=false
+    try {
+      const kind=target.kind || (target.chapter ? 'chapter' : 'series')
+      const id=target.id ?? target.chapter?.id ?? target.item.id
+      if (production) {
+        const {error}=await supabase.rpc('admin_content_trash_v1',{p_kind:kind,p_id:id,p_action:action})
+        if (error) throw error
+        committed=true
+        if(action==='trash') {
+          if(kind==='series') {setSeries(rows=>rows.filter(item=>item.id!==id));go('series')}
+          else {setSeries(rows=>rows.map(item=>({...item,chapters:item.chapters.filter(chapter=>chapter.id!==id)})));setForm(null)}
+          setDeleteTarget(null)
+        }
+        const data=await loadPreviewData({requireStaff:true})
+        setSeries(data.series);setSlides(data.slides);setSavedSlides(data.slides)
+        setTrashRecords(await loadContentTrash());setTrashLoad('ready')
+      } else if(action==='trash') {
+        const record={id,kind,series_id:target.item.id,title:target.chapter?.title || target.item.title,cover:target.chapter?.cover || target.item.cover,deleted_at:new Date().toISOString(),chapter_count:kind==='series'?target.item.chapters.length:0,backup:target}
+        setTrashRecords(rows=>[...rows,record]);setTrashLoad('ready')
+        if(kind==='series'){setSeries(rows=>rows.filter(item=>item.id!==id));go('series')}
+        else {setSeries(rows=>rows.map(item=>item.id===target.item.id?{...item,chapters:item.chapters.filter(chapter=>chapter.id!==id)}:item));setForm(null)}
+        setDeleteTarget(null)
+      } else {
+        const backup=target.backup
+        setSeries(rows=>kind==='series'?[...rows,backup.item]:rows.map(item=>item.id===backup.item.id?{...item,chapters:[...item.chapters,backup.chapter]}:item))
+        setTrashRecords(rows=>rows.filter(item=>item.id!==id))
+      }
+      setNotice(action==='trash'?'İçerik çöp kutusuna taşındı.':'İçerik geri yüklendi.')
+    } catch(error) {
+      setNotice(committed?'İşlem tamamlandı ancak liste yenilenemedi. Sayfayı yenile.':error.message?.includes('RESTORE_SERIES_FIRST')?'Önce bu bölümün serisini çöp kutusundan geri yükle.':'İşlem kaydedilemedi: '+error.message)
+    } finally {contentLock.current=false;setContentBusy(false)}
+  }
+
   function editSeries(item) {
+    setDeleteTarget(null)
+    setTrashView(false)
     setSeriesPublication(item?.publication || 'taslak')
     setSeriesText({ title: item?.title || '', description: item?.description || '' })
     setSeriesCover(item?.cover ? [{ name: 'Mevcut kapak', src: item.cover }] : [])
@@ -525,6 +582,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
   }
 
   function openSeries(id) {
+    setTrashView(false)
     go('series')
     setSelectedId(id)
     setTab('Bölümler')
@@ -532,7 +590,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
 
   function editChapter(item, chapter) {
     openSeries(item.id)
-    const number = chapter?.number ?? Math.max(0, ...item.chapters.map(entry => Number(entry.number) || 0)) + 1
+    const number = chapter?.number ?? Math.max(item.nextChapterNumber || 1, Math.max(0, ...item.chapters.map(entry => Number(entry.number) || 0)) + 1)
     setChapterNumber(String(number))
     setChapterTitle(chapter?.title || item.title + ' #' + number)
     setAutoChapterTitle(!chapter?.title || chapter.title === item.title + ' #' + number)
@@ -923,9 +981,15 @@ export default function DesignPreview({ production = false, sections = {}, onExi
       {source === 'demo' && <p>Örnek veriler gösteriliyor. Gerçek kayıtlar için <a href="/admin">mevcut admin oturumunu</a> açıp bu ekranı yenile.</p>}
       {source === 'public' && <p>KonseyComics’in yayımlanmış kataloğu gösteriliyor. Düzenlemeler yalnızca önizlemede kalır.</p>}
       {source === 'error' && <p role="status">Gerçek kayıtlar yüklenemedi. Örnek veriler gösteriliyor. <button type="button" onClick={() => window.location.reload()}>Tekrar Dene</button></p>}
+      {deleteTarget && <section className="kp-panel kp-delete-content" role="region" aria-label="Silme onayı" tabIndex={-1} ref={deleteRegion}>
+        <h2>{deleteTarget.chapter ? 'Bölümü Sil' : 'Seriyi Sil'}</h2>
+        <strong>{deleteTarget.chapter?.title || deleteTarget.item.title}</strong>
+        <p>{deleteTarget.chapter ? 'Bölüm siteden kaldırılacak.' : 'Seri ve bağlı '+deleteTarget.item.chapters.length+' bölüm siteden kaldırılacak.'} Kapaklar, sayfalar ve okuma kayıtları korunur. Çöp kutusundan geri yükleyebilirsin.</p>
+        <div className="kp-controls"><button type="button" className="kp-danger" disabled={contentBusy} onClick={() => changeContentTrash(deleteTarget,'trash')}>{contentBusy?'Siliniyor…':'Çöp Kutusuna Taşı'}</button><button type="button" disabled={contentBusy} onClick={() => setDeleteTarget(null)}>Vazgeç</button></div>
+      </section>}
       {fullEditor ? <>
         <button type="button" className="kp-link" onClick={() => setForm(null)}>← {editing ? editing.title : 'Seriler'}</button>
-        <header className="kp-heading"><h1>{editorTitle}</h1>{formType === 'series' && <button type="submit" form="kp-series-form" value="save" className="kp-success" disabled={savingSeries}>Kaydet</button>}</header>
+        <header className="kp-heading"><h1>{editorTitle}</h1>{formType === 'series' && <button type="submit" form="kp-series-form" value="save" className="kp-success" disabled={savingSeries}>Kaydet</button>}{((formType === 'series' && editing) || (formType === 'chapter' && chapter)) && <button type="button" className="kp-danger" disabled={contentBusy || savingSeries || savingChapter} onClick={() => setDeleteTarget({item:editing,chapter:formType==='chapter'?chapter:null})}><Trash2 size={16} />{formType==='chapter'?'Bölümü Sil':'Seriyi Sil'}</button>}</header>
         {notice && <p role="status">{notice}</p>}
         {formType === 'series' && <form id="kp-series-form" className="kp-form kp-editor" onSubmit={saveSeries}>
           <div className="kp-split equal">
@@ -1063,7 +1127,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
             <div className="kp-slider-publication"><strong>Yayın Durumu</strong><Badge value={slide.original ? slidePublicationStatus(slide,previewTime) : 'Taslak'} />
               {slide.original?.baslangic_tarihi && <small>Yayın: {new Date(slide.original.baslangic_tarihi).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})}</small>}
             </div>
-            <label className="kp-check"><input type="checkbox" checked={slide.live} disabled={savingSlides} onChange={event => updateSlide({ live: event.target.checked })} /> Slayt Etkin</label>
+            <label className="kp-check"><input type="checkbox" checked={slide.live} disabled={savingSlides || Boolean(slide.original?.cop_kutusu_id)} onChange={event => updateSlide({ live: event.target.checked })} /> Slayt Etkin</label>
             {slidePublicationStatus(slide,previewTime) === 'Planlandı' && <small>Etkin slayt, planlanan yayın saatinde sitede görünür.</small>}
             <button type="submit" className="kp-success kp-slider-button" disabled={savingSlides}>{slideWrite === 'slide' ? 'Kaydediliyor…' : 'Kaydet'}</button></fieldset>
           </form>}
@@ -1081,6 +1145,13 @@ export default function DesignPreview({ production = false, sections = {}, onExi
         </Panel>)}
       </div>}
       {page === 'series' && !current && <>
+        <Tabs values={['Seriler','Çöp Kutusu']} value={trashView?'Çöp Kutusu':'Seriler'} onChange={value=>{setTrashView(value==='Çöp Kutusu');setDeleteTarget(null)}} />
+        {trashView && <Panel title="Çöp Kutusu">
+          {production && trashLoad==='loading' && <p role="status">Çöp kutusu yükleniyor…</p>}
+          {production && trashLoad==='error' && <p role="alert">Çöp kutusu yüklenemedi. Sayfayı yenileyip tekrar dene.</p>}
+          <Table headers={['Kapak','İçerik','Tür','Silinme Tarihi','İşlem']} rows={trashRecords.map(record=>({id:record.kind+record.id,cells:[<div key="cover" className="kp-thumb"><Picture src={record.cover} /></div>,<div key="name"><strong>{record.title}</strong>{record.kind==='series' && <small>{record.chapter_count} bölüm ile birlikte</small>}</div>,record.kind==='series'?'Seri':'Bölüm',new Date(record.deleted_at).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'}),<button key="restore" type="button" className="kp-success" disabled={contentBusy} onClick={()=>changeContentTrash(record,'restore')}>Geri Yükle</button>]}))} />
+        </Panel>}
+        {!trashView && <>
         <div className="kp-category-totals" aria-label="Kategoriye göre seri sayıları">
           <button type="button" className="kp-metric kp-category-total" aria-pressed={!categoryFilter} onClick={() => setCategoryFilter('')}>
             <i className="metric-0"><Layers size={22} /></i><div>Toplam Seri<strong>{series.length.toLocaleString('tr-TR')}</strong>{source === 'public' && <small>Yayımlanmış katalog</small>}</div>
@@ -1093,6 +1164,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
         <div className="kp-controls"><SearchBox label="Seri ara" value={query} onChange={setQuery} /><Filter label="Seri sıralaması" value={seriesSort} onChange={setSeriesSort} options={['Yeni → Eski', 'Eski → Yeni', 'En Çok Görüntülenen', 'A → Z']} /><Filter label="Seri durumu" value={status} onChange={setStatus} options={['Tümü', 'Taslak', 'Planlandı', ...new Set(series.map(item => item.status))]} /></div>
         <div className="kp-library">{librarySeries.map(item => <button className="kp-card" type="button" key={item.id} onClick={() => openSeries(item.id)}><Picture src={item.cover} /><strong>{item.title}</strong><small>{item.chapters.length} bölüm</small><span className="kp-card-reads"><Eye size={15} />{(item.reads || 0).toLocaleString('tr-TR')} görüntülenme</span><span className="kp-card-badges"><Badge value={item.status} />{item.publication && item.publication !== 'yayinda' && <Badge value={item.publication === 'taslak' ? 'Taslak' : 'Planlandı'} />}</span></button>)}</div>
         {!librarySeries.length && <p>Bu filtrelerle eşleşen seri yok.</p>}
+        </>}
       </>}
       {page === 'series' && current && <>
         <button type="button" className="kp-link" onClick={() => go('series')}>← Serilere dön</button>
@@ -1100,13 +1172,13 @@ export default function DesignPreview({ production = false, sections = {}, onExi
           {(current.background || current.cover) && <Image className="kp-hero-background" src={current.background || current.cover} width={900} height={380} alt="" unoptimized />}<Picture src={current.cover} /><div><Badge value={current.status} /><p>{current.description}</p>
           {current.authors?.length > 0 && <small>Yazar: {creditNames(current.authors, 'Yazarlar')}</small>}
           {current.artists?.length > 0 && <small>Çizer: {creditNames(current.artists, 'Çizerler')}</small>}
-          <button className="kp-primary kp-series-edit" type="button" onClick={() => editSeries(current)}>Seriyi Düzenle</button>
+          <div className="kp-controls kp-series-manage"><button className="kp-primary kp-series-edit" type="button" onClick={() => editSeries(current)}>Seriyi Düzenle</button><button className="kp-danger" type="button" disabled={contentBusy} onClick={() => setDeleteTarget({item:current})}><Trash2 size={16} />Seriyi Sil</button></div>
         </div></div>
         <div className="kp-heading"><h2>Bölümler ({current.chapters.length})</h2><button type="button" className="kp-primary" onClick={() => editChapter(current)}><Plus size={18} />Bölüm Ekle</button></div>
           <div className="kp-controls"><SearchBox label="Bölüm ara" value={query} onChange={setQuery} /><Filter label="Bölüm durumu" value={status} onChange={setStatus} options={['Tümü', 'Taslak', 'Yayında', 'Planlandı']} /><Filter label="Sıralama" value={sort} onChange={setSort} options={['Yeni → Eski', 'Eski → Yeni', 'En Çok Görüntülenen']} /></div>
           <Tabs values={['Tümü', 'Taslaklar', 'Planlananlar']} value={{ Tümü: 'Tümü', Taslak: 'Taslaklar', Planlandı: 'Planlananlar' }[status]} onChange={next => setStatus({ Tümü: 'Tümü', Taslaklar: 'Taslak', Planlananlar: 'Planlandı' }[next])} />
           {!current.chapters.length && <p>İlk bölümü eklemek için yukarıdaki Bölüm Ekle düğmesini kullan.</p>}
-          <div className="kp-library">{current.chapters.filter(chapter => matches('Bölüm ' + chapter.number, query) && (status === 'Tümü' || chapter.status === status)).sort((a, b) => sort === 'En Çok Görüntülenen' ? (b.reads || 0)-(a.reads || 0) || b.number-a.number : sort === 'Yeni → Eski' ? b.number - a.number : a.number - b.number).map(chapter => <article className="kp-card" key={chapter.id}><Picture src={chapter.cover || current.cover} /><strong>Bölüm {chapter.number}</strong>{chapter.title && <small>{chapter.title}</small>}<span className="kp-card-reads"><Eye size={15} />{(chapter.reads || 0).toLocaleString('tr-TR')} görüntülenme</span><Badge value={chapter.status} /><button type="button" onClick={() => editChapter(current, chapter)}>Düzenle</button></article>)}</div>
+          <div className="kp-library">{current.chapters.filter(chapter => matches('Bölüm ' + chapter.number, query) && (status === 'Tümü' || chapter.status === status)).sort((a, b) => sort === 'En Çok Görüntülenen' ? (b.reads || 0)-(a.reads || 0) || b.number-a.number : sort === 'Yeni → Eski' ? b.number - a.number : a.number - b.number).map(chapter => <article className="kp-card" key={chapter.id}><Picture src={chapter.cover || current.cover} /><strong>Bölüm {chapter.number}</strong>{chapter.title && <small>{chapter.title}</small>}<span className="kp-card-reads"><Eye size={15} />{(chapter.reads || 0).toLocaleString('tr-TR')} görüntülenme</span><Badge value={chapter.status} /><div className="kp-controls kp-chapter-actions"><button type="button" onClick={() => editChapter(current, chapter)}>Düzenle</button><button type="button" className="kp-danger" disabled={contentBusy} onClick={() => setDeleteTarget({item:current,chapter})}><Trash2 size={15} />Sil</button></div></article>)}</div>
       </>}
       {page === 'team' && <>
         <Tabs values={!production || sections.team ? ['Görevler', 'Ekip Üyeleri'] : ['Görevler']} value={tab} onChange={value => { setTab(value); setTaskEditor(null) }} />

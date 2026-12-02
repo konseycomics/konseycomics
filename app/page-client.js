@@ -1018,7 +1018,7 @@ export default function Home({ seriler: initialSeries = [], bolumler: initialCha
   const heroSlides = Array.isArray(siteAyarlari.anasayfa_hero_slider)
     ? siteAyarlari.anasayfa_hero_slider
         .filter(slide => {
-          if (slide?.aktif === false) return false
+          if (slide?.aktif === false || slide?.cop_kutusu_id) return false
           const baslangic = slide?.baslangic_tarihi ? new Date(slide.baslangic_tarihi).getTime() : null
           const bitis = slide?.bitis_tarihi ? new Date(slide.bitis_tarihi).getTime() : null
           if ((baslangic || bitis) && currentTime === null) return false

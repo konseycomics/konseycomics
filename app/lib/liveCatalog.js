@@ -1,7 +1,7 @@
 import { fetchAllRows, isPublished } from './seoRules.js'
 import { isArchiveSeries } from './seriesArchive.js'
 
-export const LIVE_SERIES_FIELDS = 'id, baslik, slug, ozet, kapak_url, tur, turler, kategori, kategori_id, durum, yil, created_at, ortalama_puan, puan_sayisi, goruntuleme_sayisi, one_cikan, arkaplan_url, arkaplan_pozisyon, eser_sahibi_id, yayin_durumu, yayin_tarihi, kategoriler(isim), bolumler(count)'
+export const LIVE_SERIES_FIELDS = 'id, silindi_at, baslik, slug, ozet, kapak_url, tur, turler, kategori, kategori_id, durum, yil, created_at, ortalama_puan, puan_sayisi, goruntuleme_sayisi, one_cikan, arkaplan_url, arkaplan_pozisyon, eser_sahibi_id, yayin_durumu, yayin_tarihi, kategoriler(isim), bolumler(count)'
 
 export async function loadLiveCatalog(db) {
   const [series, genres] = await Promise.all([

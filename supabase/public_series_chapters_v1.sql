@@ -9,7 +9,7 @@ language sql stable security definer set search_path='' as $$
  case when g.isim is null then null else jsonb_build_object('isim',g.isim) end
  from public.bolumler b join public.seriler s on s.id=b.seri_id
  left join public.ekip c on c.id=b.cevirmen_id left join public.ekip l on l.id=b.balonlama_id left join public.ekip g on g.id=b.grafik_id
- where b.seri_id=p_series_id
+ where b.seri_id=p_series_id and b.silindi_at is null and s.silindi_at is null
  and (s.yayin_durumu='yayinda' or (s.yayin_durumu='planlandi' and s.yayin_tarihi<=now()))
  and (b.yayin_durumu='yayinda' or (b.yayin_durumu='planlandi' and b.yayin_tarihi is not null))
  order by b.sayi,b.id;

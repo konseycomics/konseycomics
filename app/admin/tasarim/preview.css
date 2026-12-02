@@ -315,3 +315,9 @@
 .kp-slider-publication small {width:100%;}
 
 .kp-slider-fields {display:grid;gap:14px;border:0;margin:0;padding:0;min-width:0;}
+
+.kp-delete-content {display:grid;gap:12px;padding:18px;margin-bottom:18px;border-color:#7c3942;}
+.kp-series-manage {margin-top:14px;}
+.kp-series-manage .kp-series-edit {margin-top:0;}
+.kp-chapter-actions {flex-wrap:wrap;gap:6px;}
+.kp-chapter-actions button {display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:1;}

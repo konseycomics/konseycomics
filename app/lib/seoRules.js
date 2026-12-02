@@ -1,4 +1,5 @@
 export function isPublished(row, now = Date.now()) {
+  if (row.silindi_at) return false
   if (row.yayin_durumu === 'yayinda') return true
   const scheduled = Date.parse(row.yayin_tarihi)
   return row.yayin_durumu === 'planlandi' && Number.isFinite(scheduled) && scheduled <= now

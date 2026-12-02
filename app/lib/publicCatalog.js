@@ -6,7 +6,7 @@ import { isArchiveSeries } from './seriesArchive'
 import { loadSeriesChapterListing } from './chapterPublication'
 import { loadPublicReaderData } from './publicReaderData'
 
-const SERIES_FIELDS = 'id, baslik, slug, ozet, kapak_url, tur, turler, kategori, kategori_id, durum, yil, created_at, ortalama_puan, puan_sayisi, goruntuleme_sayisi, arkaplan_url, arkaplan_pozisyon, eser_sahibi_id, yayin_durumu, yayin_tarihi, kategoriler(isim), bolumler(count)'
+const SERIES_FIELDS = 'id, silindi_at, baslik, slug, ozet, kapak_url, tur, turler, kategori, kategori_id, durum, yil, created_at, ortalama_puan, puan_sayisi, goruntuleme_sayisi, arkaplan_url, arkaplan_pozisyon, eser_sahibi_id, yayin_durumu, yayin_tarihi, kategoriler(isim), bolumler(count)'
 
 export const getPublicCatalog = unstable_cache(async () => {
   const db = createSupabaseServerClient()

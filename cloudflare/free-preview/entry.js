@@ -6,6 +6,8 @@ let publicIndex
 
 export default {
   async scheduled(controller, env, ctx) {
+    const { cleanupContentMedia } = await import('./content-purge.js')
+    ctx.waitUntil(cleanupContentMedia(env).catch(() => console.error('Content media cleanup deferred')))
     if (env.KONSEY_PREVIEW_REBUILD !== '1') return
     const { runPreviewRebuild } = await import('./rebuild.js')
     ctx.waitUntil(runPreviewRebuild(env))
@@ -15,6 +17,20 @@ export default {
     if (redirect) return redirect
     const { pathname } = new URL(request.url)
     const headers = siteResponseHeaders(request, env)
+    if (env.KONSEY_PRODUCTION === '1' && process.env.VINEXT_PRERENDER !== '1' && /^\/(seri|oku)\//.test(pathname)) {
+      const { removedContentResponse } = await import('./content-purge.js')
+      try {
+        const removed = await removedContentResponse(request, env)
+        if (removed) return removed
+      } catch { return new Response('Temporarily unavailable', { status: 503, headers: { ...headers, 'Retry-After': '60' } }) }
+    }
+    if (env.KONSEY_PREVIEW_ACCOUNTS === '1' && env.KONSEY_PREVIEW_INTERACTIVE === '1' && pathname === '/api/admin/content/purge' && request.method === 'POST' && !request.headers.has('next-action')) {
+      const { purgeContent } = await import('./content-purge.js')
+      const result = await purgeContent(request, env)
+      const response = new Response(result.body, result)
+      for (const [key, value] of Object.entries(headers)) response.headers.set(key, value)
+      return response
+    }
     if (pathname === '/robots.txt') {
       return new Response(robotsText(request, env), { headers: { ...headers, 'Content-Type': 'text/plain' } })
     }

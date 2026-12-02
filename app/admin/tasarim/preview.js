@@ -347,6 +347,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
   const [trashRecords, setTrashRecords] = useState([])
   const [trashLoad, setTrashLoad] = useState('loading')
   const [deleteTarget, setDeleteTarget] = useState(null)
+  const [purgeConfirmation, setPurgeConfirmation] = useState('')
   const [contentBusy, setContentBusy] = useState(false)
   const contentLock = useRef(false)
   const deleteRegion = useRef(null)
@@ -563,6 +564,26 @@ export default function DesignPreview({ production = false, sections = {}, onExi
     } catch(error) {
       setNotice(committed?'İşlem tamamlandı ancak liste yenilenemedi. Sayfayı yenile.':error.message?.includes('RESTORE_SERIES_FIRST')?'Önce bu bölümün serisini çöp kutusundan geri yükle.':'İşlem kaydedilemedi: '+error.message)
     } finally {contentLock.current=false;setContentBusy(false)}
+  }
+
+  async function permanentlyDeleteContent(target) {
+    if (contentLock.current || purgeConfirmation !== target.title) return
+    contentLock.current=true;setContentBusy(true)
+    let committed=false
+    try {
+      let mediaPending=false
+      if(production) {
+        const {data:{session}}=await supabase.auth.getSession()
+        if(!session?.access_token) throw new Error('Oturum bulunamadı.')
+        const response=await fetch('/api/admin/content/purge',{method:'POST',headers:{Authorization:`Bearer ${session.access_token}`,'Content-Type':'application/json'},body:JSON.stringify({kind:target.kind,id:target.id,confirmation:purgeConfirmation})})
+        const result=await response.json()
+        if(!response.ok) throw new Error(result.error || 'İçerik silinemedi.')
+        committed=true;mediaPending=result.mediaPending
+      }
+      setTrashRecords(rows=>rows.filter(row=>row.id!==target.id));setDeleteTarget(null);setPurgeConfirmation('')
+      setNotice(mediaPending?'İçerik kalıcı olarak silindi. Dosya temizliği sırada; otomatik tekrar denenecek.':'İçerik kalıcı olarak silindi. Geri yüklenemez.')
+    } catch(error) {setNotice(committed?'İçerik silindi. Listeyi yenile.':error.message)}
+    finally{contentLock.current=false;setContentBusy(false)}
   }
 
   function editSeries(item) {
@@ -981,7 +1002,12 @@ export default function DesignPreview({ production = false, sections = {}, onExi
       {source === 'demo' && <p>Örnek veriler gösteriliyor. Gerçek kayıtlar için <a href="/admin">mevcut admin oturumunu</a> açıp bu ekranı yenile.</p>}
       {source === 'public' && <p>KonseyComics’in yayımlanmış kataloğu gösteriliyor. Düzenlemeler yalnızca önizlemede kalır.</p>}
       {source === 'error' && <p role="status">Gerçek kayıtlar yüklenemedi. Örnek veriler gösteriliyor. <button type="button" onClick={() => window.location.reload()}>Tekrar Dene</button></p>}
-      {deleteTarget && <section className="kp-panel kp-delete-content" role="region" aria-label="Silme onayı" tabIndex={-1} ref={deleteRegion}>
+      {deleteTarget?.permanent ? <section className="kp-panel kp-delete-content" role="region" aria-label="Kalıcı silme onayı" tabIndex={-1} ref={deleteRegion}>
+        <h2>Kalıcı Olarak Sil</h2><strong>{deleteTarget.title}</strong>
+        <p>{deleteTarget.kind==='series'?'Seri ve bağlı tüm bölümleri':'Bölüm'}, sayfaları, okuma kayıtları ve bağlantılı kayıtları kalıcı olarak silinecek. Kullanılmayan görseller de temizlenecek. Bu işlem geri alınamaz.</p>
+        <label>Onaylamak için içerik adını yaz<input value={purgeConfirmation} onChange={event=>setPurgeConfirmation(event.target.value)} autoComplete="off" /></label>
+        <div className="kp-controls"><button type="button" className="kp-danger" disabled={contentBusy || purgeConfirmation!==deleteTarget.title} onClick={()=>permanentlyDeleteContent(deleteTarget)}>{contentBusy?'Siliniyor…':'Evet, Kalıcı Olarak Sil'}</button><button type="button" disabled={contentBusy} onClick={()=>{setDeleteTarget(null);setPurgeConfirmation('')}}>Vazgeç</button></div>
+      </section> : deleteTarget && <section className="kp-panel kp-delete-content" role="region" aria-label="Silme onayı" tabIndex={-1} ref={deleteRegion}>
         <h2>{deleteTarget.chapter ? 'Bölümü Sil' : 'Seriyi Sil'}</h2>
         <strong>{deleteTarget.chapter?.title || deleteTarget.item.title}</strong>
         <p>{deleteTarget.chapter ? 'Bölüm siteden kaldırılacak.' : 'Seri ve bağlı '+deleteTarget.item.chapters.length+' bölüm siteden kaldırılacak.'} Kapaklar, sayfalar ve okuma kayıtları korunur. Çöp kutusundan geri yükleyebilirsin.</p>
@@ -1149,7 +1175,7 @@ export default function DesignPreview({ production = false, sections = {}, onExi
         {trashView && <Panel title="Çöp Kutusu">
           {production && trashLoad==='loading' && <p role="status">Çöp kutusu yükleniyor…</p>}
           {production && trashLoad==='error' && <p role="alert">Çöp kutusu yüklenemedi. Sayfayı yenileyip tekrar dene.</p>}
-          <Table headers={['Kapak','İçerik','Tür','Silinme Tarihi','İşlem']} rows={trashRecords.map(record=>({id:record.kind+record.id,cells:[<div key="cover" className="kp-thumb"><Picture src={record.cover} /></div>,<div key="name"><strong>{record.title}</strong>{record.kind==='series' && <small>{record.chapter_count} bölüm ile birlikte</small>}</div>,record.kind==='series'?'Seri':'Bölüm',new Date(record.deleted_at).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'}),<button key="restore" type="button" className="kp-success" disabled={contentBusy} onClick={()=>changeContentTrash(record,'restore')}>Geri Yükle</button>]}))} />
+          <Table headers={['Kapak','İçerik','Tür','Silinme Tarihi','İşlem']} rows={trashRecords.map(record=>({id:record.kind+record.id,cells:[<div key="cover" className="kp-thumb"><Picture src={record.cover} /></div>,<div key="name"><strong>{record.title}</strong>{record.kind==='series' && <small>{record.chapter_count} bölüm ile birlikte</small>}</div>,record.kind==='series'?'Seri':'Bölüm',new Date(record.deleted_at).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'}),<div key="actions" className="kp-controls"><button type="button" className="kp-success" disabled={contentBusy} onClick={()=>changeContentTrash(record,'restore')}>Geri Yükle</button><button type="button" className="kp-danger" disabled={contentBusy} onClick={()=>{setPurgeConfirmation('');setDeleteTarget({...record,permanent:true})}}><Trash2 size={15} />Kalıcı Sil</button></div>]}))} />
         </Panel>}
         {!trashView && <>
         <div className="kp-category-totals" aria-label="Kategoriye göre seri sayıları">
